@@ -4,15 +4,24 @@
 <main class="archive-info-page">
     <header class="archive-info-heading">
         <p class="archive-info-label">Getting started</p>
-        <h1>About Adventure Archive</h1>
-
-        <p>
-            Adventure Archive is a place to plan your trips and keep track of your
-            memories after they’re over. You can organize everything yourself or
-            invite friends to help plan with you.
-        </p>
+        <h1>Your trip, all in one place</h1>
+        <p>Plan what you’re doing, keep track of the details, and save your memories along the way.</p>
     </header>
-
+    <section class="info-start">
+        <h2>Here’s where to start</h2>
+        <ol>
+            <li><strong>Create an adventure.</strong> Add your trip name and dates. For a one-stop trip, we’ll create the destination for you.</li>
+            <li><strong>Add your plans.</strong> Each destination has transportation, activities, accommodations, and an itinerary.</li>
+            <li><strong>Keep the memories.</strong> Write journal entries and attach photos or videos.</li>
+        </ol>
+        <p>Want to plan together? Add a friend through their profile link, then invite them to your adventure. Editors can add and edit; viewers can read. Only the owner can delete anything.</p>
+        <div class="aa-actions">
+            <a class="aa-button aa-primary" href="{% url 'create_adventure' %}">+ New adventure</a>
+            <a class="aa-button" href="{% url 'home' %}">Go to dashboard</a>
+        </div>
+    </section>
+    <details class="info-more">
+        <summary>More about planning, friends &amp; sharing</summary>
     <div class="archive-info-layout">
         <div class="archive-info-main">
             <section class="archive-info-section">
@@ -213,5 +222,6 @@
             </div>
         </aside>
     </div>
+    </details>
 </main>
 {% endblock %}

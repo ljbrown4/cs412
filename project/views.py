@@ -421,13 +421,20 @@ class AdventureDetailView(AdventureAccessMixin, DetailView):
             ('destinations', 'Destinations'),
             ('expenses', 'Expenses'),
             ('packing', 'Packing'),
+            ('journal', 'Journal'),
         ]
 
         tab = self.request.GET.get('tab', 'itinerary')
-        if tab not in ['overview', 'itinerary', 'destinations', 'expenses', 'packing']:
+        if tab not in ['overview', 'itinerary', 'destinations', 'expenses', 'packing', 'journal']:
             tab = 'itinerary'
 
         context['active_tab'] = tab
+        if tab == 'journal':
+            entries = JournalEntry.objects.filter(destination__adventure=adventure).order_by('-timestamp', '-pk')
+            entries_by_destination = {}
+            for entry in entries:
+                entries_by_destination.setdefault(entry.destination_id, []).append(entry)
+            context['journal_groups'] = [{'destination': destination, 'entries': entries_by_destination.get(destination.pk, [])} for destination in destinations]
 
         return context
     
@@ -479,7 +486,12 @@ class CreateAdventureView(ProfileRequiredMixin, CreateView):
     def form_valid(self, form):
         profile = self.get_profile()
         form.instance.profile = profile
-        return super().form_valid(form)
+        with transaction.atomic():
+            self.object = form.save()
+            if form.cleaned_data['trip_type'] == 'one_stop':
+                destination = Destination.objects.create(adventure=self.object, location=self.object.title, arrival_date=self.object.start_date, departure_date=self.object.end_date, isCompleted=self.object.isCompleted, cover_image=self.object.cover_image.name)
+                return redirect('destination', pk=destination.pk)
+        return redirect('create_destination', pk=self.object.pk)
     
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -2443,3 +2455,4 @@ class AdventureInvitationsView(ProfileRequiredMixin, TemplateView):
             invitation.status = 'declined'
         invitation.save(update_fields=['status', 'updated_at'])
         return redirect('adventure_invitations')
+

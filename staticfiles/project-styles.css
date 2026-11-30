@@ -256,6 +256,23 @@ h2, h3, h4, h5, h6 { margin: 0; }
     align-items: start;
 }
 
+.itinerary-picker {
+    max-height: 85vh;
+    overflow-y: auto;
+}
+
+.itinerary-picker-destination {
+    margin-top: 24px;
+}
+
+.itinerary-picker-destination h3 {
+    margin-bottom: 12px;
+}
+
+.itinerary-picker-destination .itinerary-picker-links {
+    margin-top: 0;
+}
+
 .transport-main { padding: 28px; }
 
 .info-side { display: flex; flex-direction: column; gap: 20px; }
@@ -3787,3 +3804,19 @@ body:has(.aa-modal-backdrop) { overflow: hidden; }
         color: #444;
     }
 }
+
+/* Getting started and quick add */
+.info-start, .trip-journal-group { background: white; border: 1px solid #e2dbea; border-radius: 16px; padding: 24px; margin-bottom: 24px; }
+.info-start ol { padding-left: 24px; }
+.info-start li { margin-bottom: 16px; line-height: 1.6; }
+.info-start p, .info-more { line-height: 1.6; }
+.info-start .aa-actions { margin-top: 24px; flex-wrap: wrap; }
+.info-more summary { cursor: pointer; color: #514160; font-weight: 600; padding: 16px 0; }
+.trip-journal-group a { color: inherit; text-decoration: none; }
+.trip-journal-entry { display: block; margin-top: 16px; padding: 18px; background: #f7f5fa; border-radius: 12px; }
+.trip-journal-entry:hover { background: #eee7f6; }
+.trip-journal-entry span { display: block; margin-top: 6px; }
+.itinerary-add-actions { margin-bottom: 20px; }
+.itinerary-picker { width: min(480px, calc(100% - 32px)); box-sizing: border-box; border: 1px solid #ded4e8; border-radius: 20px; padding: 24px; color: #332d39; }
+.itinerary-picker::backdrop { background: rgb(35 27 43 / 45%); }
+.itinerary-picker-links { display: grid; gap: 12px; margin-top: 24px; }

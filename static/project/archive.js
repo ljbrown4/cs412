@@ -46,3 +46,24 @@
   });
   document.querySelectorAll('.aa-date-rail a:first-child').forEach(a => a.classList.add('is-active'));
 })();
+
+
+// Use the previous app page when available; the link stays as a fallback.
+(() => {
+  document.querySelectorAll('[data-app-back]').forEach(link => {
+    link.addEventListener('click', event => {
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      if (!document.referrer || history.length < 2) return;
+      const previous = new URL(document.referrer);
+      const appPath = new URL(document.querySelector('.aa-brand').href).pathname.replace(/\/home\/?$/, '/');
+      if (previous.origin === location.origin && previous.pathname.startsWith(appPath) && previous.href !== location.href) {
+        event.preventDefault();
+        history.back();
+      }
+    });
+  });
+  const picker = document.getElementById('itinerary-picker');
+  document.querySelectorAll('[data-open-itinerary]').forEach(button => {
+    button.addEventListener('click', () => picker.showModal());
+  });
+})();

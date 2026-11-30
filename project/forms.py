@@ -10,6 +10,8 @@ from django.core.exceptions import ValidationError #looked up online how to rais
 class CreateAdventureForm(forms.ModelForm):
     '''a form to add an adventure to the database'''
 
+    trip_type = forms.ChoiceField(label='Trip setup', choices=[('multi_stop', 'Multiple destinations — add my first stop next'), ('one_stop', 'One stop — use the adventure name and dates')], initial='multi_stop')
+
     class Meta:
         '''assoc thsi form with adventure model from the database'''
         model = Adventure
@@ -352,3 +354,4 @@ class AdventureInvitationForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.fields['friend'].queryset = profile.get_friends()
         self.fields['friend'].label_from_instance = lambda item: f'{item.display_name or item.user.username} (@{item.user.username})'
+

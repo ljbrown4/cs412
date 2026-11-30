@@ -50,6 +50,13 @@
 
             <div class="aa-tab-content">
                 {% if active_tab == 'overview' %}
+                    {% if can_edit %}
+                        <div class="aa-actions itinerary-add-actions">
+                            <button class="aa-button aa-primary" type="button" data-open-itinerary>+ Add itinerary item</button>
+                            <noscript><a class="aa-button" href="?tab=activities">Add from the item tabs</a></noscript>
+                        </div>
+                    {% endif %}
+
                     <div class="aa-stop-overview">
                         <section class="aa-stop-main">
                             <div class="aa-heading">
@@ -241,6 +248,13 @@
                     </div>
 
                 {% elif active_tab == 'itinerary' %}
+                    {% if can_edit %}
+                        <div class="aa-actions itinerary-add-actions">
+                            <button class="aa-button aa-primary" type="button" data-open-itinerary>+ Add itinerary item</button>
+                            <noscript><a class="aa-button" href="?tab=activities">Add from the item tabs</a></noscript>
+                        </div>
+                    {% endif %}
+
                     <h2 class="aa-section-heading">Itinerary</h2>
 
                     <div class="aa-itinerary-scroll">
@@ -341,4 +355,18 @@
             </div>
         </div>
     </main>
+{% if can_edit %}
+<dialog class="itinerary-picker" id="itinerary-picker" aria-labelledby="itinerary-picker-title">
+    <div class="aa-heading">
+        <h2 id="itinerary-picker-title">Add to your itinerary</h2>
+        <form method="dialog"><button class="aa-button" aria-label="Close">×</button></form>
+    </div>
+    <p>What would you like to add to {{ destination.location }}?</p>
+    <div class="itinerary-picker-links">
+        <a class="aa-button" href="{% url 'create_activity' destination.pk %}">Activity →</a>
+        <a class="aa-button" href="{% url 'create_transportation' destination.pk %}">Transportation →</a>
+        <a class="aa-button" href="{% url 'create_lodging' destination.pk %}">Accommodation →</a>
+    </div>
+</dialog>
+{% endif %}
 {% endblock %}

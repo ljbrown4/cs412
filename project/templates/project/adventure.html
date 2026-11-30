@@ -51,6 +51,13 @@
 
             <div class="aa-tab-content">
                 {% if active_tab == 'itinerary' %}
+                    {% if can_edit %}
+                        <div class="aa-actions itinerary-add-actions">
+                            <button class="aa-button aa-primary" type="button" data-open-itinerary>
+                                + Add itinerary item
+                            </button>
+                        </div>
+                    {% endif %}
                     <div class="aa-itinerary-layout">
                         <section>
                             <h2 class="aa-section-heading">Itinerary</h2>
@@ -139,6 +146,14 @@
                                 <h3>On your itinerary</h3>
                                 <a class="aa-text-action" href="?tab=itinerary">Full itinerary →</a>
                             </div>
+
+                            {% if can_edit %}
+                                <div class="aa-actions itinerary-add-actions">
+                                    <button class="aa-button aa-primary" type="button" data-open-itinerary>
+                                        + Add itinerary item
+                                    </button>
+                                </div>
+                            {% endif %}
 
                             {% for day in days|slice:':3' %}
                                 <section class="aa-agenda-day">
@@ -316,6 +331,29 @@
                         </table>
                     </div>
 
+                {% elif active_tab == 'journal' %}
+                    <h2 class="aa-section-heading">Trip journal</h2>
+                    {% for group in journal_groups %}
+                        <section class="trip-journal-group">
+                            <div class="aa-heading">
+                                <h3><a href="{% url 'destination' group.destination.pk %}">{{ group.destination.location }}</a></h3>
+                                {% if can_edit %}<a class="aa-button" href="{% url 'create_journal' group.destination.pk %}">+ New entry</a>{% endif %}
+                            </div>
+                            {% for entry in group.entries %}
+                                <a class="trip-journal-entry" href="{% url 'journal' entry.pk %}">
+                                    <strong>{{ entry.title }}</strong>
+                                    <span class="aa-muted">{{ entry.timestamp|date:"M j, Y" }}</span>
+                                    <p>{{ entry.text|truncatechars:180 }}</p>
+                                </a>
+                            {% empty %}
+                                <p class="aa-muted">No entries for this destination yet.</p>
+                            {% endfor %}
+                        </section>
+                    {% empty %}
+                        <p>Add a destination before writing your first entry.</p>
+                        {% if can_edit %}<a class="aa-button" href="{% url 'create_destination' adventure.pk %}">+ New destination</a>{% endif %}
+                    {% endfor %}
+
                 {% elif active_tab == 'packing' %}
                     <div class="aa-heading">
                         <h2>Packing list</h2>
@@ -379,5 +417,44 @@
                 {% endif %}
             </div>
         </div>
+        {% if can_edit %}
+    <dialog class="itinerary-picker" id="itinerary-picker" aria-labelledby="itinerary-picker-title">
+        <div class="aa-heading">
+            <h2 id="itinerary-picker-title">Add to your itinerary</h2>
+
+            <form method="dialog">
+                <button class="aa-button" aria-label="Close">×</button>
+            </form>
+        </div>
+
+        <p>Choose a destination, then what you want to add.</p>
+
+        {% for d in destinations %}
+            <section class="itinerary-picker-destination">
+                <h3>{{ d.location }}</h3>
+
+                <div class="itinerary-picker-links">
+                    <a class="aa-button" href="{% url 'create_activity' d.pk %}">
+                        Activity →
+                    </a>
+
+                    <a class="aa-button" href="{% url 'create_transportation' d.pk %}">
+                        Transportation →
+                    </a>
+
+                    <a class="aa-button" href="{% url 'create_lodging' d.pk %}">
+                        Accommodation →
+                    </a>
+                </div>
+            </section>
+        {% empty %}
+            <p>Add a destination before adding itinerary items.</p>
+
+            <a class="aa-button aa-primary" href="{% url 'create_destination' adventure.pk %}">
+                + New destination
+            </a>
+        {% endfor %}
+    </dialog>
+{% endif %}
     </main>
 {% endblock %}
