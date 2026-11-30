@@ -51,6 +51,12 @@
             </div>
 
             <div class="af-field">
+                <label for="{{ form.website.id_for_label }}">Website / booking link (optional)</label>
+                {{ form.website }}
+                {{ form.website.errors }}
+            </div>
+
+            <div class="af-field">
                 <label for="{{ form.notes.id_for_label }}">Notes</label>
                 <textarea name="{{ form.notes.html_name }}" id="{{ form.notes.id_for_label }}"
                     rows="3"{% if form.notes.field.required %} required{% endif %}>{{ form.notes.value|default_if_none:'' }}</textarea>

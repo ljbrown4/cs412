@@ -28,6 +28,14 @@
                     </a>
                 {% endif %}
 
+                {% if can_leave %}
+                    <form method="post" action="{% url 'adventure' adventure.pk %}" onsubmit="return confirm('Leave this adventure? You will lose access, but anything you added will stay.');">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="leave">
+                        <button class="aa-button" type="submit">Leave adventure</button>
+                    </form>
+                {% endif %}
+
                 {% if can_delete %}
                     {% include 'project/delete_link.html' with route='delete_adventure' pk=adventure.pk label='adventure' %}
                 {% endif %}
@@ -120,6 +128,143 @@
                         </aside>
                     </div>
 
+                {% elif active_tab == 'planning' %}
+                    <h2 class="aa-section-heading">Notes &amp; tasks</h2>
+
+                    <div class="plan-panel">
+
+                        <!-- notes column -->
+                        <section class="plan-notes">
+                            <h3>Planning notes</h3>
+
+                            {% if can_edit %}
+                                <form method="post" action="{{ planning_url }}?tab=planning">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="save_notes">
+
+                                    {{ planning_notes_form.non_field_errors }}
+
+                                    <div class="af-field">
+                                        <label class="plan-sr-only" for="{{ planning_notes_form.notes.id_for_label }}">
+                                            Planning notes
+                                        </label>
+
+                                        {{ planning_notes_form.notes }}
+                                        {{ planning_notes_form.notes.errors }}
+                                    </div>
+
+                                    <button class="aa-button aa-primary" type="submit">Save notes</button>
+                                </form>
+                            {% else %}
+                                <div>{{ planning_notes|default:"No planning notes yet."|linebreaksbr }}</div>
+                            {% endif %}
+                        </section>
+
+                        <!-- tasks column -->
+                        <section class="plan-tasks">
+                            <div class="aa-heading">
+                                <h3>Tasks</h3>
+                                {% if can_edit %}
+                                    <p class="aa-muted">Star a task to mark it high priority.</p>
+                                {% endif %}
+                            </div>
+
+                            {% if can_edit %}
+                                <form class="plan-add" method="post" action="{{ planning_url }}?tab=planning">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="add_task">
+
+                                    <div class="af-field">
+                                        <label class="plan-sr-only" for="{{ planning_task_form.task.id_for_label }}">
+                                            New task
+                                        </label>
+
+                                        {{ planning_task_form.task }}
+                                        {{ planning_task_form.task.errors }}
+                                    </div>
+
+                                    <button class="aa-button aa-primary" type="submit">Add</button>
+                                </form>
+                            {% endif %}
+
+                            {% for group in planning_groups %}
+                                <details class="plan-group" {% if group.open %}open{% endif %}>
+                                    <summary>{{ group.label }} · {{ group.tasks|length }}</summary>
+
+                                    <ul class="plan-list">
+                                        {% for task in group.tasks %}
+                                            <li class="plan-row {% if task.isHighPriority and not task.isCompleted %}plan-row-priority{% endif %}">
+
+                                                {% if can_edit %}
+                                                    <!-- mark completed/incomplete -->
+                                                    <form class="plan-check" method="post" action="{{ planning_url }}?tab=planning">
+                                                        {% csrf_token %}
+                                                        <input type="hidden" name="action" value="set_task">
+                                                        <input type="hidden" name="task_id" value="{{ task.pk }}">
+                                                        <input type="hidden" name="completed" value="no">
+
+                                                        <label>
+                                                            <input type="checkbox" name="completed" value="yes"
+                                                                {% if task.isCompleted %}checked{% endif %}
+                                                                onchange="this.form.requestSubmit()">
+
+                                                            <span class="{% if task.isCompleted %}plan-done{% endif %}">
+                                                                {{ task.task }}
+                                                            </span>
+                                                        </label>
+
+                                                        <noscript>
+                                                            <button class="aa-button" type="submit">Save</button>
+                                                        </noscript>
+                                                    </form>
+
+                                                    <!-- mark/remove priority -->
+                                                    <form method="post" action="{{ planning_url }}?tab=planning">
+                                                        {% csrf_token %}
+                                                        <input type="hidden" name="action" value="set_priority">
+                                                        <input type="hidden" name="task_id" value="{{ task.pk }}">
+                                                        <input type="hidden" name="priority" value="{% if task.isHighPriority %}no{% else %}yes{% endif %}">
+
+                                                        <button class="plan-star" type="submit"
+                                                            aria-pressed="{% if task.isHighPriority %}true{% else %}false{% endif %}"
+                                                            aria-label="Change priority: {{ task.task }}"
+                                                            title="{% if task.isHighPriority %}Remove high priority{% else %}Mark high priority{% endif %}">
+                                                            {% if task.isHighPriority %}★{% else %}☆{% endif %}
+                                                        </button>
+                                                    </form>
+                                                {% else %}
+                                                    <span>{% if task.isCompleted %}✓{% else %}○{% endif %}</span>
+                                                    <span class="plan-read-text {% if task.isCompleted %}plan-done{% endif %}">
+                                                        {{ task.task }}
+                                                    </span>
+
+                                                    {% if task.isHighPriority %}
+                                                        <span class="plan-priority-label">High priority</span>
+                                                    {% endif %}
+                                                {% endif %}
+
+                                                <!-- owner-only deletion -->
+                                                {% if can_delete %}
+                                                    <form method="post" action="{{ planning_url }}?tab=planning"
+                                                        onsubmit="return confirm('Delete this task?');">
+                                                        {% csrf_token %}
+                                                        <input type="hidden" name="action" value="delete_task">
+                                                        <input type="hidden" name="task_id" value="{{ task.pk }}">
+
+                                                        <button class="plan-delete" type="submit"
+                                                            aria-label="Delete task: {{ task.task }}" title="Delete task">×</button>
+                                                    </form>
+                                                {% endif %}
+                                            </li>
+                                        {% empty %}
+                                            <li class="plan-empty">No tasks here yet.</li>
+                                        {% endfor %}
+                                    </ul>
+                                </details>
+                            {% endfor %}
+                        </section>
+                    </div>
+
                 {% elif active_tab == 'overview' %}
                     <div class="aa-heading">
                         <h2>Trip overview</h2>
@@ -127,6 +272,61 @@
                             {{ adventure.start_date }} — {{ adventure.end_date }}
                         </span>
                     </div>
+                    
+                    <section class="plan-preview" aria-label="Planning preview">
+
+                        <div class="plan-preview-notes">
+                            <h3>Planning notes</h3>
+                            <p>{{ planning_notes|default:"No planning notes yet."|truncatechars:180 }}</p>
+                            <a href="?tab=planning">Read notes →</a>
+                        </div>
+
+                        <div class="plan-preview-tasks">
+                            <div class="aa-heading">
+                                <h3>Tasks</h3>
+                                <span class="aa-muted">{{ planning_completed }} of {{ planning_count }} done</span>
+                            </div>
+
+                            <ul class="plan-list">
+                                {% for task in planning_preview %}
+                                    <li class="plan-row">
+                                        {% if can_edit %}
+                                            <form class="plan-check" method="post" action="{{ planning_url }}?tab=overview">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="action" value="set_task">
+                                                <input type="hidden" name="task_id" value="{{ task.pk }}">
+                                                <input type="hidden" name="return_tab" value="overview">
+                                                <input type="hidden" name="completed" value="no">
+
+                                                <label>
+                                                    <input type="checkbox" name="completed" value="yes"
+                                                        onchange="this.form.requestSubmit()">
+                                                    <span>{{ task.task }}</span>
+                                                </label>
+
+                                                <noscript>
+                                                    <button class="aa-button" type="submit">Save</button>
+                                                </noscript>
+                                            </form>
+                                        {% else %}
+                                            <span>○</span>
+                                            <span class="plan-read-text">{{ task.task }}</span>
+                                        {% endif %}
+
+                                        {% if task.isHighPriority %}
+                                            <span class="plan-priority-label">★ High priority</span>
+                                        {% endif %}
+                                    </li>
+                                {% empty %}
+                                    <li class="plan-empty">
+                                        {% if planning_count %}All tasks are done.{% else %}No tasks added yet.{% endif %}
+                                    </li>
+                                {% endfor %}
+                            </ul>
+
+                            <a href="?tab=planning">View all tasks →</a>
+                        </div>
+                    </section>
 
                     <div class="aa-budget">
                         <div>
@@ -458,3 +658,4 @@
 {% endif %}
     </main>
 {% endblock %}
+

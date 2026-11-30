@@ -6,6 +6,7 @@ from django.views.generic import ListView, DetailView, CreateView, UpdateView, D
 from .models import *
 from django.urls import reverse
 from django.shortcuts import render, redirect, get_object_or_404
+from django.utils import timezone
 from django.http import Http404, HttpResponseBadRequest
 from io import BytesIO
 from django.db import transaction
@@ -416,7 +417,7 @@ class AdventureDetailView(AdventureAccessMixin, DetailView):
         context['days'] = make_days(adventure.start_date, adventure.end_date, itinerary)
 
         context['tabs'] = [
-            ('overview', 'Overview'),
+            ('overview', 'Overview'), ('planning', 'Planning'),
             ('itinerary', 'Itinerary'),
             ('destinations', 'Destinations'),
             ('expenses', 'Expenses'),
@@ -425,9 +426,32 @@ class AdventureDetailView(AdventureAccessMixin, DetailView):
         ]
 
         tab = self.request.GET.get('tab', 'itinerary')
-        if tab not in ['overview', 'itinerary', 'destinations', 'expenses', 'packing', 'journal']:
+        if tab not in ['planning', 'overview', 'itinerary', 'destinations', 'expenses', 'packing', 'journal']:
             tab = 'itinerary'
 
+        context['planning_notes_form'] = kwargs.get('planning_notes_form', PlanningNotesForm(initial={'notes': adventure.notes}))
+        context['planning_task_form'] = kwargs.get('planning_task_form', PlanningTaskForm())
+
+        tasks = list(adventure.tasks.order_by('isCompleted', '-isHighPriority', 'timestamp', 'pk'))
+
+        high_tasks = [task for task in tasks if task.isHighPriority and not task.isCompleted]
+        other_tasks = [task for task in tasks if not task.isHighPriority and not task.isCompleted]
+        completed_tasks = [task for task in tasks if task.isCompleted]
+
+        context['planning_tasks'] = tasks
+        context['planning_groups'] = [
+            {'label': 'High priority', 'tasks': high_tasks, 'open': True},
+            {'label': 'Other tasks', 'tasks': other_tasks, 'open': True},
+            {'label': 'Completed', 'tasks': completed_tasks, 'open': False},
+        ]
+
+        context['planning_preview'] = (high_tasks + other_tasks)[:3]
+        context['planning_count'] = len(tasks)
+        context['planning_completed'] = len(completed_tasks)
+        context['planning_notes'] = adventure.notes
+        context['planning_url'] = reverse('adventure', args=[adventure.pk])
+        
+        context['can_leave'] = self.access_role in ['editor', 'viewer']
         context['active_tab'] = tab
         if tab == 'journal':
             entries = JournalEntry.objects.filter(destination__adventure=adventure).order_by('-timestamp', '-pk')
@@ -437,8 +461,81 @@ class AdventureDetailView(AdventureAccessMixin, DetailView):
             context['journal_groups'] = [{'destination': destination, 'entries': entries_by_destination.get(destination.pk, [])} for destination in destinations]
 
         return context
-    
-    
+
+    @transaction.atomic
+    def post(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        adventure = Adventure.objects.select_for_update().get(pk=self.access_adventure.pk)
+        profile = self.get_profile()
+        role = adventure.get_role(profile)
+        action = request.POST.get('action')
+
+        if action == 'leave':
+            if role not in ['editor', 'viewer']: raise Http404('Membership not found.')
+
+            AdventureMember.objects.filter(adventure=adventure, profile=profile).delete()
+            AdventureInvitation.objects.filter(
+                adventure=adventure, to_profile=profile, status__in=['pending', 'accepted']
+            ).update(status='cancelled', updated_at=timezone.now())
+
+            return redirect('home')
+
+        if role not in ['owner', 'editor']: raise Http404('Adventure not found.')
+
+        context = {}
+
+        if action == 'save_notes':
+            form = PlanningNotesForm(request.POST)
+
+            if form.is_valid():
+                self.object.notes = form.cleaned_data['notes']
+                self.object.save(update_fields=['notes'])
+            else:
+                context['planning_notes_form'] = form
+
+        elif action == 'add_task':
+            form = PlanningTaskForm(request.POST)
+
+            if form.is_valid():
+                AdventureTask.objects.create(adventure=self.object, task=form.cleaned_data['task'])
+            else:
+                context['planning_task_form'] = form
+
+        elif action in ['set_task', 'set_priority', 'delete_task']:
+            task_id = request.POST.get('task_id', '')
+            if not task_id.isdecimal(): raise Http404('Task not found.')
+
+            task = get_object_or_404(AdventureTask, pk=task_id, adventure=self.object)
+
+            if action == 'delete_task':
+                if role != 'owner': raise Http404('Task not found.')
+                task.delete()
+
+            elif action == 'set_priority':
+                priority = request.POST.get('priority')
+                if priority not in ['yes', 'no']: return HttpResponseBadRequest('Choose a task priority.')
+
+                task.isHighPriority = priority == 'yes'
+                task.save(update_fields=['isHighPriority'])
+
+            elif action == 'set_task':
+                completed = request.POST.get('completed')
+                if completed not in ['yes', 'no']: return HttpResponseBadRequest('Choose a task status.')
+
+                task.isCompleted = completed == 'yes'
+                task.save(update_fields=['isCompleted'])
+
+        else:
+            return HttpResponseBadRequest('Choose a valid action.')
+
+        if context:
+            context = self.get_context_data(**context)
+            context['active_tab'] = 'planning'
+            return self.render_to_response(context, status=400)
+
+        tab = 'overview' if request.POST.get('return_tab') == 'overview' else 'planning'
+        return redirect(reverse('adventure', args=[self.object.pk]) + '?tab=' + tab)
+
 class UpdateAdventureView(AdventureAccessMixin, UpdateView):
     permission_model = Adventure
     required_role = 'edit'
@@ -767,20 +864,104 @@ class DestinationDetailView(AdventureAccessMixin, DetailView):
         context['days'] = make_days(destination.arrival_date, destination.departure_date, itinerary)
 
         context['tabs'] = [
-            ('overview', 'Overview'), ('itinerary', 'Itinerary'), ('transportation', 'Transportation'),
+            ('overview', 'Overview'), ('planning', 'Planning'), ('itinerary', 'Itinerary'), ('transportation', 'Transportation'),
             ('accommodations', 'Accommodations'), ('activities', 'Activities'), ('journal', 'Journal'),
             ('photos', 'Photos'),
         ]
 
         tab = self.request.GET.get('tab', 'overview')
-        if tab not in ['overview', 'itinerary', 'transportation', 'accommodations', 'activities', 'journal', 'photos']:
+        if tab not in ['planning', 'overview', 'itinerary', 'transportation', 'accommodations', 'activities', 'journal', 'photos']:
             tab = 'overview'
 
+        context['planning_notes_form'] = kwargs.get('planning_notes_form', PlanningNotesForm(initial={'notes': destination.notes}))
+        context['planning_task_form'] = kwargs.get('planning_task_form', PlanningTaskForm())
+        tasks = list(destination.tasks.order_by('isCompleted', '-isHighPriority', 'timestamp', 'pk'))
+
+        high_tasks = [task for task in tasks if task.isHighPriority and not task.isCompleted]
+        other_tasks = [task for task in tasks if not task.isHighPriority and not task.isCompleted]
+        completed_tasks = [task for task in tasks if task.isCompleted]
+
+        context['planning_tasks'] = tasks
+        context['planning_groups'] = [
+            {'label': 'High priority', 'tasks': high_tasks, 'open': True},
+            {'label': 'Other tasks', 'tasks': other_tasks, 'open': True},
+            {'label': 'Completed', 'tasks': completed_tasks, 'open': False},
+        ]
+
+        context['planning_preview'] = (high_tasks + other_tasks)[:3]
+        context['planning_count'] = len(tasks)
+        context['planning_completed'] = len(completed_tasks)
+        context['planning_notes'] = destination.notes
+        context['planning_url'] = reverse('destination', args=[destination.pk])
         context['active_tab'] = tab
 
         return context
-    
-    
+
+    @transaction.atomic
+    def post(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        adventure = Adventure.objects.select_for_update().get(pk=self.access_adventure.pk)
+        profile = self.get_profile()
+        role = adventure.get_role(profile)
+        action = request.POST.get('action')
+
+        if role not in ['owner', 'editor']: raise Http404('Adventure not found.')
+
+        context = {}
+
+        if action == 'save_notes':
+            form = PlanningNotesForm(request.POST)
+
+            if form.is_valid():
+                self.object.notes = form.cleaned_data['notes']
+                self.object.save(update_fields=['notes'])
+            else:
+                context['planning_notes_form'] = form
+
+        elif action == 'add_task':
+            form = PlanningTaskForm(request.POST)
+
+            if form.is_valid():
+                DestinationTask.objects.create(destination=self.object, task=form.cleaned_data['task'])
+            else:
+                context['planning_task_form'] = form
+
+        elif action in ['set_task', 'set_priority', 'delete_task']:
+            task_id = request.POST.get('task_id', '')
+            if not task_id.isdecimal(): raise Http404('Task not found.')
+
+            task = get_object_or_404(DestinationTask, pk=task_id, destination=self.object)
+
+            if action == 'delete_task':
+                if role != 'owner': raise Http404('Task not found.')
+                task.delete()
+
+            elif action == 'set_priority':
+                priority = request.POST.get('priority')
+                if priority not in ['yes', 'no']: return HttpResponseBadRequest('Choose a task priority.')
+
+                task.isHighPriority = priority == 'yes'
+                task.save(update_fields=['isHighPriority'])
+
+            elif action == 'set_task':
+                completed = request.POST.get('completed')
+                if completed not in ['yes', 'no']: return HttpResponseBadRequest('Choose a task status.')
+
+                task.isCompleted = completed == 'yes'
+                task.save(update_fields=['isCompleted'])
+
+        else:
+            return HttpResponseBadRequest('Choose a valid action.')
+
+        if context:
+            context = self.get_context_data(**context)
+            context['active_tab'] = 'planning'
+            return self.render_to_response(context, status=400)
+
+        tab = 'overview' if request.POST.get('return_tab') == 'overview' else 'planning'
+        return redirect(reverse('destination', args=[self.object.pk]) + '?tab=' + tab)
+
+
 class UpdateDestinationView(AdventureAccessMixin, UpdateView):
     permission_model = Destination
     required_role = 'edit'
@@ -2455,4 +2636,5 @@ class AdventureInvitationsView(ProfileRequiredMixin, TemplateView):
             invitation.status = 'declined'
         invitation.save(update_fields=['status', 'updated_at'])
         return redirect('adventure_invitations')
+
 

@@ -7,7 +7,7 @@ import uuid
 from django.urls import reverse
 from django.db.models import Q 
 from django.contrib.auth.models import User #for authentication
-from django.core.validators import FileExtensionValidator #googled this
+from django.core.validators import URLValidator, FileExtensionValidator #googled this
 # Create your models here.
 
 class Profile(models.Model): 
@@ -48,6 +48,7 @@ class Profile(models.Model):
 
 class Adventure (models.Model):
     ''' a class that encapsulates data for a user's trip'''
+    notes = models.TextField(blank=True)
     title = models.CharField(max_length=100)
     date_created = models.DateTimeField(auto_now_add=True)
     start_date = models.DateField()
@@ -126,6 +127,7 @@ class AdventureMember(models.Model):
 
 class Destination (models.Model):
     '''class that encapsulates data for the destinations a user goes to during their trip'''
+    notes = models.TextField(blank=True)
     location = models.TextField()
     timestamp = models.DateTimeField(auto_now_add=True)
     arrival_date = models.DateField()
@@ -247,6 +249,7 @@ class ItineraryItem (models.Model):
     location = models.TextField()
     price = models.FloatField()
     notes = models.TextField(blank=True)
+    website = models.URLField('Website / booking link', max_length=1000, blank=True, validators=[URLValidator(schemes=['http', 'https'])])
     destination = models.ForeignKey(Destination, on_delete=models.CASCADE) 
     start_datetime = models.DateTimeField() 
     end_datetime = models.DateTimeField()
@@ -353,3 +356,27 @@ class AdventureInvitation(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['adventure', 'to_profile'], name='unique_adventure_invitation')]
+
+
+
+class PlanningTask(models.Model):
+    """a task to finish before or during a trip"""
+    task = models.CharField(max_length=200)
+    isCompleted = models.BooleanField(default=False)
+    timestamp = models.DateTimeField(auto_now_add=True)
+    isHighPriority = models.BooleanField(default=False)
+
+    class Meta:
+        abstract = True
+        ordering = ['isCompleted', 'timestamp', 'pk']
+
+    def __str__(self):
+        return self.task
+
+
+class AdventureTask(PlanningTask):
+    adventure = models.ForeignKey(Adventure, on_delete=models.CASCADE, related_name='tasks')
+
+
+class DestinationTask(PlanningTask):
+    destination = models.ForeignKey(Destination, on_delete=models.CASCADE, related_name='tasks')

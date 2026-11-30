@@ -163,7 +163,7 @@ class CreateTransportationForm(forms.ModelForm):
     class Meta:
         '''assoc thsi form with transportation model from the database'''
         model = Transportation
-        fields = ['location', 'final_location', 'price', 'notes', 'start_datetime', 'end_datetime', 'travel_type', ]
+        fields = ['location', 'final_location', 'price', 'notes', 'start_datetime', 'end_datetime', 'travel_type', 'website']
         labels = {
             'location': 'Departure location',
             'final_location': 'Arrival location',
@@ -192,7 +192,7 @@ class UpdateTransportationForm(forms.ModelForm):
     class Meta:
         '''assoc thsi form with transportation model from the database'''
         model = Transportation
-        fields = ['location', 'price', 'notes', 'start_datetime', 'end_datetime', 'travel_type', 'final_location']
+        fields = ['location', 'price', 'notes', 'start_datetime', 'end_datetime', 'travel_type', 'final_location', 'website']
         labels = {
             'location': 'Departure location',
             'final_location': 'Arrival location',
@@ -222,7 +222,7 @@ class CreateLodgingForm(forms.ModelForm):
     class Meta:
         '''assoc this form with lodging model from the database'''
         model = Lodging
-        fields = ['location', 'price', 'notes', 'start_datetime', 'end_datetime']
+        fields = ['location', 'price', 'notes', 'start_datetime', 'end_datetime', 'website']
         labels = {
             'start_datetime': 'Start date',
             'end_datetime': 'End date',
@@ -249,7 +249,7 @@ class UpdateLodgingForm(forms.ModelForm):
     class Meta:
         '''assoc thsi form with lodging model from the database'''
         model = Lodging
-        fields = ['location', 'price', 'notes', 'start_datetime', 'end_datetime']
+        fields = ['location', 'price', 'notes', 'start_datetime', 'end_datetime', 'website']
         labels = {
             'start_datetime': 'Start date',
             'end_datetime': 'End date',
@@ -277,7 +277,7 @@ class CreateActivityForm(forms.ModelForm):
     class Meta:
         '''assoc thsi form with Activity model from the database'''
         model = Activity
-        fields = ['location', 'price', 'notes', 'start_datetime', 'end_datetime']
+        fields = ['location', 'price', 'notes', 'start_datetime', 'end_datetime', 'website']
         labels = {
             'start_datetime': 'Start date/time',
             'end_datetime': 'End date/time',
@@ -305,7 +305,7 @@ class UpdateActivityForm(forms.ModelForm):
     class Meta:
         '''assoc thsi form with Activity model from the database'''
         model = Activity
-        fields = ['location', 'price', 'notes', 'start_datetime', 'end_datetime']
+        fields = ['location', 'price', 'notes', 'start_datetime', 'end_datetime', 'website']
         labels = {
             'start_datetime': 'Start date/time',
             'end_datetime': 'End date/time',
@@ -355,3 +355,12 @@ class AdventureInvitationForm(forms.Form):
         self.fields['friend'].queryset = profile.get_friends()
         self.fields['friend'].label_from_instance = lambda item: f'{item.display_name or item.user.username} (@{item.user.username})'
 
+
+
+
+class PlanningNotesForm(forms.Form):
+    notes = forms.CharField(required=False, widget=forms.Textarea(attrs={'rows': 5}), label='Planning notes')
+
+
+class PlanningTaskForm(forms.Form):
+    task = forms.CharField(max_length=200, label='New task', widget=forms.TextInput(attrs={'placeholder': 'Find a hotel, compare flights, book tickets…'}))

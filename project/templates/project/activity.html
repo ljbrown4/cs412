@@ -100,6 +100,12 @@
             </div>
         </dl>
 
+        {% if activity.website %}
+            <div class="itinerary-booking-link">
+                <a class="aa-button" href="{{ activity.website }}" target="_blank" rel="noopener noreferrer">Open website / booking →</a>
+            </div>
+        {% endif %}
+
         <section class="aa-notes">
             <h3>Notes</h3>
             <div>{{ activity.notes|default:"No notes added."|linebreaksbr }}</div>
