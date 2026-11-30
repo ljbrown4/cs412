@@ -79,7 +79,7 @@
                     {% endif %}
                 </p>
 
-                <form action="{% url 'friends' %}" method="post">
+                <form method="post" action="{% url 'friends' %}" onsubmit="return confirm('Remove this friend? This will not remove their access to adventures you already shared.');">
                     {% csrf_token %}
                     <input type="hidden" name="request_id" value="{{ connection.pk }}">
 
