@@ -1,4 +1,7 @@
 __pycache__/
 *.pyc
 .vscode/
+db.sqlite3
+db.sqlite3-*
+media/
 # so they don't keep getting pushed to github
