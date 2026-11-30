@@ -1,0 +1,26 @@
+<div class="aa-destination-rows">
+    {% for d in destinations %}
+        <a class="aa-destination-row" href="{% url 'destination' d.pk %}">
+            {% if d.cover_image %}
+                <img src="{{ d.cover_image.url }}" alt="{{ d.location }}" loading="lazy">
+            {% else %}
+                <div class="aa-row-placeholder aa-placeholder"></div>
+            {% endif %}
+
+            <div>
+                <h3>{{ d.location }}</h3>
+                <p>{{ d.arrival_date }} — {{ d.departure_date }}</p>
+            </div>
+
+            <span class="aa-status {% if d.isCompleted %}aa-completed{% endif %}">
+                {% if d.isCompleted %}
+                    Completed
+                {% else %}
+                    In progress / planned
+                {% endif %}
+            </span>
+        </a>
+    {% empty %}
+        <p class="aa-empty">No destinations found.</p>
+    {% endfor %}
+</div>

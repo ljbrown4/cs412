@@ -1,119 +1,152 @@
-<!-- # File: home.html
-# Author: Leigh Brown (ljbrown4@bu.edu), 4/15/2026
-# Description: this is the app's homepage and where users can see the list of their adventures -->
 {% extends 'project/base.html' %}
 
 {% block content %}
-  {% if cover %}
-    <img class="banner" src="{{ cover.url }}">
-  {% endif %}
-    <br>
-  <main class="container">
-        <section class="profile-card {% if not cover %}profile-card-no-cover{% endif %}">
-      {% if pfp %}
-        <img class="pfp" src="{{ pfp.url }}">
-      {% endif %}
+<main class="aa-home">
+    <aside class="aa-home-profile">
+        {% if cover %}
+            <img class="aa-profile-cover" src="{{ cover.url }}" alt="Profile cover">
+        {% else %}
+            <div class="aa-profile-cover aa-placeholder"></div>
+        {% endif %}
 
-      <div class="profile-text">
-        <h2>{{ profile.display_name }}'s dashboard</h2>
-        <p class="profile-subtext">{{ profile.bio_text }}</p>
-      </div>
-    </section>
+        <div class="aa-profile-content">
+            {% if pfp %}
+                <img class="aa-avatar" src="{{ pfp.url }}" alt="{{ profile.display_name }}">
+            {% endif %}
 
-    <section class="toolbar">
-        <form method="get" class="toolbar-form">
-            <div class="toolbar-left">
-                <a class="toolbar-button {% if current_view == 'gallery' %}active-button{% endif %}"
-                    href="?view=gallery&sort={{ current_sort }}&filter={{ current_filter }}">
-                    Gallery</a>
+            <h1>{{ profile.display_name }}</h1>
+            <p>{{ profile.bio_text }}</p>
 
-                <a class="toolbar-button {% if current_view == 'list' %}active-button{% endif %}"
-                    href="?view=list&sort={{ current_sort }}&filter={{ current_filter }}">
-                    List</a>
+            <p class="aa-adventure-count">
+                {{ owned_count }} adventure{{ owned_count|pluralize }} created
+                <span class="aa-shared-count">{{ shared_count }} shared with you</span>
+            </p>
+
+            <a class="aa-button aa-primary" href="{% url 'create_adventure' %}">
+                + New adventure
+            </a>
+        </div>
+    </aside>
+
+    <section class="aa-home-content">
+        <nav class="aa-ownership-tabs" aria-label="Adventure collections">
+            <a class="{% if current_scope == 'owned' %}is-active{% endif %}"
+                href="?scope=owned&amp;view={{ current_view|urlencode }}&amp;sort={{ current_sort|urlencode }}&amp;filter={{ current_filter|urlencode }}"
+                {% if current_scope == 'owned' %}aria-current="page"{% endif %}>
+                Your adventures <span>{{ owned_count }}</span>
+            </a>
+
+            <a class="{% if current_scope == 'shared' %}is-active{% endif %}"
+                href="?scope=shared&amp;view={{ current_view|urlencode }}&amp;sort={{ current_sort|urlencode }}&amp;filter={{ current_filter|urlencode }}"
+                {% if current_scope == 'shared' %}aria-current="page"{% endif %}>
+                Shared with you <span>{{ shared_count }}</span>
+            </a>
+        </nav>
+
+        <div class="aa-heading">
+            <h2>
+                {% if current_scope == 'shared' %}
+                    Shared with you
+                {% else %}
+                    Your adventures
+                {% endif %}
+            </h2>
+
+            <span class="aa-muted">{{ adventures|length }} shown</span>
+        </div>
+
+        <form method="get" class="aa-controls">
+            <input name="scope" type="hidden" value="{{ current_scope }}">
+            <input name="view" type="hidden" value="{{ current_view }}">
+
+            <div class="aa-view-switch">
+                <a class="{% if current_view == 'gallery' %}is-active{% endif %}"
+                    href="?scope={{ current_scope|urlencode }}&amp;view=gallery&amp;sort={{ current_sort|urlencode }}&amp;filter={{ current_filter|urlencode }}">
+                    Gallery
+                </a>
+
+                <a class="{% if current_view == 'list' %}is-active{% endif %}"
+                    href="?scope={{ current_scope|urlencode }}&amp;view=list&amp;sort={{ current_sort|urlencode }}&amp;filter={{ current_filter|urlencode }}">
+                    List
+                </a>
             </div>
 
-            <div class="toolbar-right">
-                <input type="hidden" name="view" value="{{ current_view }}">
+            <label for="sort">Sort</label>
+            <select id="sort" name="sort" onchange="this.form.submit()">
+                <option value="created" {% if current_sort == 'created' %}selected{% endif %}>Date created</option>
+                <option value="start" {% if current_sort == 'start' %}selected{% endif %}>Start date</option>
+                <option value="start_d" {% if current_sort == 'start_d' %}selected{% endif %}>Start date (descending)</option>
+            </select>
 
-                <label for="sort">Sort:</label>
-                <select name="sort" id="sort" class="toolbar-select" onchange="this.form.submit()">
-                    <option value="created_a" {% if current_sort == 'created_a' %}selected{% endif %}>Date created </option>
-                    <option value="start" {% if current_sort == 'start' %}selected{% endif %}>Start date</option>
-                    <option value="start_d" {% if current_sort == 'start_d' %}selected{% endif %}>Start date (descending) </option>
-                </select>
+            <label for="filter">Filter</label>
+            <select id="filter" name="filter" onchange="this.form.submit()">
+                <option value="all" {% if current_filter == 'all' %}selected{% endif %}>All</option>
+                <option value="completed" {% if current_filter == 'completed' %}selected{% endif %}>Completed</option>
+                <option value="started" {% if current_filter == 'started' %}selected{% endif %}>Started</option>
+                <option value="upcoming" {% if current_filter == 'upcoming' %}selected{% endif %}>Upcoming</option>
+            </select>
 
-                <label for="filter">Filter:</label>
-                <select name="filter" id="filter" class="toolbar-select" onchange="this.form.submit()">
-                    <option value="all" {% if current_filter == 'all' %}selected{% endif %}>All</option>
-                    <option value="completed" {% if current_filter == 'completed' %}selected{% endif %}>Completed</option>
-                    <option value="started" {% if current_filter == 'started' %}selected{% endif %}>Started</option>
-                    <option value="upcoming" {% if current_filter == 'upcoming' %}selected{% endif %}>Upcoming</option>
-                </select>
-
-                <a class="toolbar-button" href="{% url 'create_adventure' %}">+ New adventure</a>
-            </div>
+            <noscript>
+                <button class="aa-button" type="submit">Apply</button>
+            </noscript>
         </form>
+
+        <div class="{% if current_view == 'list' %}aa-home-list{% else %}aa-gallery{% endif %}">
+            {% for a in adventures %}
+                <a class="aa-trip" href="{% url 'adventure' a.pk %}">
+                    {% if a.cover_image %}
+                        <img src="{{ a.cover_image.url }}" alt="{{ a.title }}" loading="lazy">
+                    {% else %}
+                        <div class="aa-trip-placeholder aa-placeholder">No cover image</div>
+                    {% endif %}
+
+                    <div class="aa-trip-copy">
+                        <h3>{{ a.title }}</h3>
+
+                        {% if a.profile_id == profile.pk and a.has_members %}
+                            <span class="aa-shared-tag">Shared adventure</span>
+                        {% endif %}
+                        <p>{{ a.start_date }} — {{ a.end_date }}</p>
+
+                        {% if current_scope == 'shared' %}
+                            <p>Owned by {{ a.profile.display_name|default:a.profile.user.username }}</p>
+                            <span class="aa-member-role">{{ a.member_role|title }}</span>
+                        {% endif %}
+
+                        {% if current_view == 'list' %}
+                            <p>Created {{ a.date_created }}</p>
+                        {% endif %}
+
+                        <span class="aa-status {% if a.isCompleted %}aa-completed{% endif %}">
+                            {% if a.isCompleted %}
+                                Completed
+                            {% else %}
+                                In progress / planned
+                            {% endif %}
+                        </span>
+                    </div>
+                </a>
+            {% empty %}
+                <div class="aa-empty">
+                    <h3>
+                        {% if current_scope == 'shared' %}
+                            No shared adventures found
+                        {% else %}
+                            No adventures found
+                        {% endif %}
+                    </h3>
+
+                    <p>
+                        {% if current_scope == 'shared' %}
+                            Adventures shared with your account appear here.
+                            Try changing your filters if you already have access.
+                        {% else %}
+                            Try changing your filters or create a new adventure.
+                        {% endif %}
+                    </p>
+                </div>
+            {% endfor %}
+        </div>
     </section>
-
-    <section class="section-header">
-      <h3 class="section-title">Your adventures</h3>
-      <span class="section-text">{{ adventures|length }} total</span>
-    </section>
-
-    {% if adventures %}
-      {% if current_view == 'gallery' %}
-        <section class="gallery-grid">
-          {% for a in adventures %}
-            <a class="adventure-card" href="{% url 'adventure' a.pk %}">
-              {% if a.cover_image %}
-                <img class="gallery-image" src="{{ a.cover_image.url }}" alt="{{ a.title }} cover image">
-              {% endif %}
-
-              <div class="card-body">
-                <h4 class="card-title">{{ a.title }}</h4>
-                <p class="card-text">{{ a.start_date }} — {{ a.end_date }}</p>
-
-                {% if a.isCompleted %}
-                  <span class="badge completed-badge">Completed</span>
-                {% else %}
-                  <span class="badge progress-badge">In progress / planned</span>
-                {% endif %}
-              </div>
-            </a>
-          {% endfor %}
-        </section>
-      {% else %}
-        <section class="list-wrapper">
-          {% for a in adventures %}
-            <a class="list-row" href="{% url 'adventure' a.pk %}">
-              <div class="list-image-wrap">
-                {% if a.cover_image %}
-                  <img class="list-image" src="{{ a.cover_image.url }}">
-                {% endif %}
-              </div>
-
-              <div class="list-main">
-                <h4 class="list-title">{{ a.title }}</h4>
-                <p class="list-text">Created: {{ a.date_created }}</p>
-                <p class="list-text">Trip dates: {{ a.start_date }} — {{ a.end_date }}</p>
-              </div>
-
-              <div class="list-side">
-                {% if a.isCompleted %}
-                  <span class="badge completed-badge">Completed</span>
-                {% else %}
-                  <span class="badge progress-badge">In progress / planned</span>
-                {% endif %}
-              </div>
-            </a>
-          {% endfor %}
-        </section>
-      {% endif %}
-    {% else %}
-      <section class="empty">
-        <h4>No adventures found</h4>
-        <p>Try changing your filters or create a new adventure.</p>
-      </section>
-    {% endif %}
-  </main>
+</main>
 {% endblock %}

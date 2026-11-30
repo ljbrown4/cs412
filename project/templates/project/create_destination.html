@@ -1,42 +1,90 @@
- <!-- # File: create_destination.html
-# Author: Leigh Brown (ljbrown4@bu.edu), 4/15/2026
-# Description: this is the form for destination creation -->
 {% extends 'project/base.html' %}
 
-{% block content%}
-<main class="container">
-    <br>
-        <section class="double">
-            <div class="double-left">
-                <div style="display: flex; flex-direction: column; max-width: 480px;">
-                    <h1 style="color: #35093e; margin-bottom: 16px;">Create your next destination</h1>
+{% block content %}
+<main class="af-page">
+    <a class="af-back" href="{% url 'adventure' adventure.pk %}">← Back to adventure</a>
+    <h1>Create destination</h1>
 
-                    <p style="color: #35093e; margin-bottom: 18px;"><b>Organize each stop of your adventure into its own destination hub.</b></p>
+    <p class="af-context">
+        Adventure: <a href="{% url 'adventure' adventure.pk %}">{{ adventure.title }}</a>
+    </p>
 
-                    <div style="display: flex; flex-direction: column; gap: 10px; color: #35093e;">
-                        <p>• See and add all your transportation, activities, and lodgings.</p>
-                        <p>• Create and update journal entries and upload photos/videos</p>
-                    </div>
-                </div>
+    <form class="af-form af-trip-form" action="{% url 'create_destination' adventure.pk %}" method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+
+        {% for hidden in form.hidden_fields %}
+            {{ hidden }}
+            {{ hidden.errors }}
+        {% endfor %}
+
+        <div class="af-trip-layout">
+            <div class="af-fields">
+                {% for field in form.visible_fields %}
+                    {% if field.name != 'cover_image' %}
+                        <div class="af-field{% if field.name == 'arrival_date' or field.name == 'departure_date' %} af-half{% endif %}">
+                            <label for="{{ field.id_for_label }}">
+                                {{ field.label }}
+                                {% if field.field.required %}
+                                    <span class="af-required" aria-hidden="true"> *</span>
+                                {% endif %}
+                            </label>
+
+                            {{ field }}
+
+                            <div id="{{ field.id_for_label }}_messages" class="af-messages">
+                                {% if field.help_text %}
+                                    <div class="af-help" id="{{ field.id_for_label }}_helptext">
+                                        {{ field.help_text|safe }}
+                                    </div>
+                                {% endif %}
+                                {{ field.errors }}
+                            </div>
+                        </div>
+                    {% endif %}
+                {% endfor %}
             </div>
 
-            <div class="double-right" style="flex-direction: column;">
-                <div class="log-card" style="align-items: center; align-content: center;">
-                    <h3 style="text-align: center;"> Create Destination</h3>
-                    <br>
-                    <form class="login-form" action="{% url 'create_destination' adventure.pk %}" method="POST" enctype="multipart/form-data"> <!--- this is for image upload-->  
-                        {%csrf_token%}
-                        
-                        {{form.as_table}}
-                        <input class="login-button" type="submit" value="Create Destination">
-                    </form>
-                    <form action="{% url 'adventure' adventure.pk %}" style="width: 100px;" method='GET'>
-                        <input class="login-button" id="cancel" type="submit" value="Cancel">
-                    </form>
-                </div>
-            
-        </section>
-</main>
-{% endblock %} 
+            <aside class="af-cover-column" aria-label="Cover image">
+                {% for field in form.visible_fields %}
+                    {% if field.name == 'cover_image' %}
+                        <div class="af-field af-upload" data-upload>
+                            <label for="{{ field.id_for_label }}">
+                                Cover image
+                                {% if field.field.required %}
+                                    <span class="af-required" aria-hidden="true"> *</span>
+                                {% endif %}
+                            </label>
 
- 
+                            <div class="af-cover-preview" data-image-preview>
+                                <span>No cover selected</span>
+                            </div>
+
+                            <input type="file" name="{{ field.html_name }}" id="{{ field.id_for_label }}"
+                                accept="image/*"
+                                {% if field.field.required %}required{% endif %}
+                                {% if field.field.disabled %}disabled{% endif %}
+                                {% if field.errors %}aria-invalid="true"{% endif %}
+                                aria-describedby="{{ field.id_for_label }}_messages">
+
+                            <div id="{{ field.id_for_label }}_messages" class="af-messages">
+                                {% if field.help_text %}
+                                    <div class="af-help" id="{{ field.id_for_label }}_helptext">
+                                        {{ field.help_text|safe }}
+                                    </div>
+                                {% endif %}
+                                {{ field.errors }}
+                            </div>
+                        </div>
+                    {% endif %}
+                {% endfor %}
+            </aside>
+        </div>
+
+        <div class="af-actions">
+            <a class="aa-button" href="{% url 'adventure' adventure.pk %}">Cancel</a>
+            <button class="aa-button aa-primary" type="submit">Create destination</button>
+        </div>
+    </form>
+</main>
+{% endblock %}

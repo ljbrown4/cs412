@@ -3,25 +3,65 @@
 # Description: this is the form for lodging creation -->
 {% extends 'project/base.html' %}
 
-{% block content%}
-<main class="container">
-    <br>
-    <div style="display: flex; justify-content: center;">
-        <div class="log-card" style="align-items: center; width: 100%; max-width: 700px;">
-            <h3 style="text-align: center;"> Create Lodging</h3>
-            <br>
-            <form class="login-form" action="{% url 'create_lodging' destination.pk %}" method="POST" enctype="multipart/form-data"> <!--- this is for image upload-->  
-                {%csrf_token%}
-                
-                {{form.as_table}}
-                <input class="login-button" type="submit" value="Create Lodging">
-            </form>
-            <form action="{% url 'destination' destination.pk %}" style="width: 100px;" method='GET'>
-                <input class="login-button" id="cancel" type="submit" value="Cancel">
-            </form>
-        </div>
-    </div>
-</main>
-{% endblock %} 
+{% block content %}
+<main class="af-page">
+    <a class="af-back" href="{% url 'destination' destination.pk %}">← Back to destination</a>
+    <h1>Create accommodation</h1>
 
- 
+    <p class="af-context">
+        Destination: <a href="{% url 'destination' destination.pk %}">{{ destination.location }}</a>
+    </p>
+
+    <form class="af-form" action="{% url 'create_lodging' destination.pk %}" method="post">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+
+        {% for hidden in form.hidden_fields %}
+            {{ hidden }}
+            {{ hidden.errors }}
+        {% endfor %}
+
+        <div class="af-stack">
+            <div class="af-field">
+                <label for="{{ form.location.id_for_label }}">Location</label>
+                <input type="text" name="{{ form.location.html_name }}" id="{{ form.location.id_for_label }}"
+                    value="{{ form.location.value|default_if_none:'' }}"
+                    {% if form.location.field.required %}required{% endif %}>
+                {{ form.location.errors }}
+            </div>
+
+            <div class="af-schedule-row">
+                <div class="af-field">
+                    <label for="{{ form.start_datetime.id_for_label }}">Check-in</label>
+                    {{ form.start_datetime }}
+                    {{ form.start_datetime.errors }}
+                </div>
+
+                <div class="af-field">
+                    <label for="{{ form.end_datetime.id_for_label }}">Check-out</label>
+                    {{ form.end_datetime }}
+                    {{ form.end_datetime.errors }}
+                </div>
+
+                <div class="af-field">
+                    <label for="{{ form.price.id_for_label }}">Price ($)</label>
+                    {{ form.price }}
+                    {{ form.price.errors }}
+                </div>
+            </div>
+
+            <div class="af-field">
+                <label for="{{ form.notes.id_for_label }}">Notes</label>
+                <textarea name="{{ form.notes.html_name }}" id="{{ form.notes.id_for_label }}"
+                    rows="3"{% if form.notes.field.required %} required{% endif %}>{{ form.notes.value|default_if_none:'' }}</textarea>
+                {{ form.notes.errors }}
+            </div>
+        </div>
+
+        <div class="af-actions">
+            <a class="aa-button" href="{% url 'destination' destination.pk %}">Cancel</a>
+            <button class="aa-button aa-primary" type="submit">Create accommodation</button>
+        </div>
+    </form>
+</main>
+{% endblock %}

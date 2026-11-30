@@ -1,0 +1,58 @@
+<div class="aa-item-list">
+    {% for item in items %}
+        <article class="aa-item-row">
+            <span class="aa-mode-icon">
+                {% if kind == 'transportation' %}
+                    {% include 'project/icon.html' with mode=item.travel_type %}
+                {% else %}
+                    {% include 'project/icon.html' with mode=kind %}
+                {% endif %}
+            </span>
+
+            <div class="aa-item-main">
+                <h3>
+                    <a href="{% url detail_route item.pk %}">
+                        {% if kind == 'journal' %}
+                            {{ item.title }}
+                        {% elif kind == 'transportation' %}
+                            {{ item.location }} → {{ item.final_location }}
+                        {% else %}
+                            {{ item.location }}
+                        {% endif %}
+                    </a>
+                </h3>
+
+                {% if kind == 'journal' %}
+                    <p>{{ item.timestamp }}</p>
+                    <p>{{ item.text|truncatewords:25 }}</p>
+                {% else %}
+                    <p>
+                        {% if kind == 'transportation' %}
+                            {{ item.get_travel_type_display }} ·
+                        {% endif %}
+                        {{ item.start_datetime }} — {{ item.end_datetime }}
+                    </p>
+                {% endif %}
+            </div>
+
+            {% if kind != 'journal' %}
+                <span class="aa-item-price">${{ item.price|floatformat:2 }}</span>
+            {% endif %}
+
+            <div class="aa-row-actions">
+                <a class="aa-button aa-small" href="{% url detail_route item.pk %}">View</a>
+                {% if can_edit %}
+                    <a class="aa-button aa-small" href="{% url edit_route item.pk %}">
+                        Edit
+                    </a>
+                {% endif %}
+
+                {% if can_delete %}
+                    {% include 'project/delete_link.html' with route=delete_route pk=item.pk label=kind compact=True %}
+                {% endif %}
+            </div>
+        </article>
+    {% empty %}
+        <p class="aa-empty">No items added yet.</p>
+    {% endfor %}
+</div>

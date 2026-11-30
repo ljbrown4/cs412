@@ -1,32 +1,116 @@
- <!-- # File: update_adventure.html
-# Author: Leigh Brown (ljbrown4@bu.edu), 4/15/2026
-# Description: this is the form for adventure updating -->
 {% extends 'project/base.html' %}
 
-{% block content%}
-<main class="container" style="align-items: center; align-content: center;">
-    <br>      
-    <div class="log-card" style="align-items: center; align-content: center; width: 100%; max-width: 700px;">
-        <h3 style="text-align: center;"> Update Adventure</h3>
-        <br>
-        <form class="login-form" action="{% url 'update_adventure' adventure.pk %}" method="POST" enctype="multipart/form-data">
-            {% csrf_token %}
+{% block content %}
+<main class="af-page">
+    <a class="af-back" href="{% url 'adventure' adventure.pk %}">← Back to adventure</a>
+    <h1>Edit adventure</h1>
 
-            {% if adventure.cover_image %}
-                <div style="margin-bottom: 16px;">
-                    <p><b>Current cover image:</b></p>
-                    <img src="{{ adventure.cover_image.url }}" style="width: 100%; max-width: 260px; border-radius: 14px;">
-                </div>
-            {% endif %}
+    <form class="af-form af-trip-form" action="{% url 'update_adventure' adventure.pk %}" method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
 
-            {{ form.as_table }}
-            <input class="login-button" type="submit" value="Update Adventure">
-        </form>
-        <form action="{% url 'adventure' adventure.pk %}" style="width: 100px;" method='GET'>
-            <input class="login-button" id="cancel" type="submit" value="Cancel">
-        </form>
-    </div>
+        {% for hidden in form.hidden_fields %}
+            {{ hidden }}
+            {{ hidden.errors }}
+        {% endfor %}
+
+        <div class="af-trip-layout">
+            <div class="af-fields">
+                {% for field in form.visible_fields %}
+                    {% if field.name != 'cover_image' %}
+                        {% if field.name == 'isCompleted' %}
+                            <div class="af-check">
+                                {{ field }}
+                                <label for="{{ field.id_for_label }}">Completed</label>
+
+                                <div id="{{ field.id_for_label }}_messages" class="af-messages">
+                                    {% if field.help_text %}
+                                        <div class="af-help" id="{{ field.id_for_label }}_helptext">
+                                            {{ field.help_text|safe }}
+                                        </div>
+                                    {% endif %}
+                                    {{ field.errors }}
+                                </div>
+                            </div>
+                        {% else %}
+                            <div class="af-field{% if field.name == 'start_date' or field.name == 'end_date' %} af-half{% endif %}">
+                                <label for="{{ field.id_for_label }}">
+                                    {{ field.label }}
+                                    {% if field.field.required %}
+                                        <span class="af-required" aria-hidden="true"> *</span>
+                                    {% endif %}
+                                </label>
+
+                                {{ field }}
+
+                                <div id="{{ field.id_for_label }}_messages" class="af-messages">
+                                    {% if field.help_text %}
+                                        <div class="af-help" id="{{ field.id_for_label }}_helptext">
+                                            {{ field.help_text|safe }}
+                                        </div>
+                                    {% endif %}
+                                    {{ field.errors }}
+                                </div>
+                            </div>
+                        {% endif %}
+                    {% endif %}
+                {% endfor %}
+            </div>
+
+            <aside class="af-cover-column" aria-label="Cover image">
+                {% for field in form.visible_fields %}
+                    {% if field.name == 'cover_image' %}
+                        <div class="af-field af-upload" data-upload>
+                            <label for="{{ field.id_for_label }}">
+                                Cover image
+                                {% if field.field.required %}
+                                    <span class="af-required" aria-hidden="true"> *</span>
+                                {% endif %}
+                            </label>
+
+                            <div class="af-cover-preview" data-image-preview>
+                                {% if adventure.cover_image %}
+                                    <img src="{{ adventure.cover_image.url }}" alt="Current cover image">
+                                {% else %}
+                                    <span>No cover selected</span>
+                                {% endif %}
+                            </div>
+
+                            <input type="file" name="{{ field.html_name }}" id="{{ field.id_for_label }}"
+                                accept="image/*"
+                                {% if field.field.required and not field.value %}required{% endif %}
+                                {% if field.field.disabled %}disabled{% endif %}
+                                {% if field.errors %}aria-invalid="true"{% endif %}
+                                aria-describedby="{{ field.id_for_label }}_messages">
+
+                            {% if adventure.cover_image and not field.field.required %}
+                                <div class="af-check">
+                                    <input type="checkbox" name="{{ field.html_name }}-clear"
+                                        id="{{ field.id_for_label }}_clear"
+                                        {% if field.field.disabled %}disabled{% endif %}
+                                        {% if field.data == False %}checked{% endif %}>
+                                    <label for="{{ field.id_for_label }}_clear">Remove current image</label>
+                                </div>
+                            {% endif %}
+
+                            <div id="{{ field.id_for_label }}_messages" class="af-messages">
+                                {% if field.help_text %}
+                                    <div class="af-help" id="{{ field.id_for_label }}_helptext">
+                                        {{ field.help_text|safe }}
+                                    </div>
+                                {% endif %}
+                                {{ field.errors }}
+                            </div>
+                        </div>
+                    {% endif %}
+                {% endfor %}
+            </aside>
+        </div>
+
+        <div class="af-actions">
+            <a class="aa-button" href="{% url 'adventure' adventure.pk %}">Cancel</a>
+            <button class="aa-button aa-primary" type="submit">Save changes</button>
+        </div>
+    </form>
 </main>
-{% endblock %} 
-
- 
+{% endblock %}

@@ -1,63 +1,99 @@
 {% extends 'project/base.html' %}
 
 {% block content %}
-<br>
-<main class="container">
-    <br>
-    <h1 style="text-align: center;"> Your Profile :)</h1>
-    <div class="profile-grid">
-
-        <!-- profile images -->
-        <section class="white-card profile-images">
-            <h3>Profile Picture</h3>
-            <br>
-            {% if profile.profile_image %}
-                <img class="pfp-large" src="{{ profile.profile_image.url }}">
+<main class="account-profile-page">
+    <header class="account-profile-heading">
+        <h1>
+            {% if is_own_profile %}
+                Your profile
+            {% else %}
+                {{ viewed_profile.display_name|default:viewed_profile.user.username }}’s profile
             {% endif %}
+        </h1>
 
-            <h3 style="margin-top: 20px;">Cover Image</h3>
-            <br>
-            {% if profile.cover_image %}
-                <img class="cover-preview" src="{{ profile.cover_image.url }}">
-            {% endif %}
-        </section>
+        {% if is_own_profile %}
+            <div class="aa-actions">
+                <a class="aa-button" href="{% url 'profile_share' %}">Share profile</a>
+                <a class="aa-button" href="{% url 'friends' %}">Friends</a>
+                <a class="aa-button" href="{% url 'adventure_invitations' %}">Invitations</a>
+                <a class="aa-button" href="{% url 'update_profile' %}">Edit profile</a>
+            </div>
+        {% endif %}
+    </header>
 
-        <!-- profile info -->
-        <section class="white-card profile-info">
-            <h3>Profile Information</h3>
+    <section class="account-profile">
+        {% if viewed_profile.cover_image %}
+            <img class="account-profile-cover"
+                src="{{ viewed_profile.cover_image.url }}" alt="Profile cover">
+        {% else %}
+            <div class="account-profile-cover account-profile-cover-empty"></div>
+        {% endif %}
 
-            <div class="info-block">
-                <h5>Username</h5>
-                <p>{{ request.user.username }}</p>
+        <div class="account-profile-body">
+            <div class="account-profile-identity">
+                {% if viewed_profile.profile_image %}
+                    <img class="account-profile-avatar"
+                        src="{{ viewed_profile.profile_image.url }}" alt="Profile photo">
+                {% else %}
+                    <div class="account-profile-avatar account-profile-avatar-empty">
+                        {{ viewed_profile.user.username|first|upper }}
+                    </div>
+                {% endif %}
+
+                <h2>{{ viewed_profile.display_name|default:viewed_profile.user.username }}</h2>
+                <p>@{{ viewed_profile.user.username }}</p>
             </div>
 
-            <div class="info-block">
-                <h5>Display Name</h5>
-                <p>{{ profile.display_name }}</p>
-            </div>
-
-            <div class="info-block">
-                <h5>Bio</h5>
-                <p>{{ profile.bio_text }}</p>
-            </div>
-        </section>
-
-        <!-- actions-->
-        <div class="info-side">
-
-            <section class="white-card info-side-card">
-                <h3 style="margin-bottom: 14px;">Actions</h3>
-
-                <div style="display: flex; flex-direction: column; gap: 10px;">
-                    <a class="toolbar-button" href="{% url 'update_profile' %}">
-                        Edit profile
-                    </a>
+            <dl class="account-profile-facts">
+                <div>
+                    <dt>Username</dt>
+                    <dd>{{ viewed_profile.user.username }}</dd>
                 </div>
-            </section>
 
+                <div>
+                    <dt>Display name</dt>
+                    <dd>{{ viewed_profile.display_name|default:"Not added yet" }}</dd>
+                </div>
+
+                <div>
+                    <dt>Bio</dt>
+                    <dd>{{ viewed_profile.bio_text|default:"No bio added yet."|linebreaksbr }}</dd>
+                </div>
+            </dl>
+        </div>
+    </section>
+    <section class="profile-history">
+        <div class="archive-results-heading">
+            <h2>Previous adventures</h2>
+            <span>{{ previous_adventures|length }} completed</span>
         </div>
 
-    </div>
+        {% for a in previous_adventures %}
+            {% if a.pk in accessible_adventure_ids %}
+                <a class="profile-history-row profile-history-link"
+                    href="{% url 'adventure' a.pk %}">
+                    <div>
+                        <h3>{{ a.title }}</h3>
+                        <p>{{ a.start_date }} — {{ a.end_date }}</p>
+                    </div>
 
+                    <span class="profile-history-access">View adventure →</span>
+                </a>
+            {% else %}
+                <div class="profile-history-row">
+                    <div>
+                        <h3>{{ a.title }}</h3>
+                        <p>{{ a.start_date }} — {{ a.end_date }}</p>
+                    </div>
+
+                    <span class="profile-history-locked">
+                        Not shared with you
+                    </span>
+                </div>
+            {% endif %}
+        {% empty %}
+            <p class="af-form-note">No completed adventures yet.</p>
+        {% endfor %}
+    </section>
 </main>
 {% endblock %}

@@ -1,51 +1,79 @@
-<!-- # File: login.html
-# Author: Leigh Brown (ljbrown4@bu.edu), 4/16/2026
-# Description: scriptlet code to allow for user login -->
 {% extends 'project/base.html' %}
+{% load static %}
+
+{% block account_links %}
+    <a class="af-header-link" href="{% url 'create_profile' %}">Create profile</a>
+{% endblock %}
 
 {% block content %}
-<main class="login">
-    {% if request.user.is_authenticated %}  
-        <div class="white-card" style="padding: 20px; text-align: center;">
-        <p style="margin-bottom: 16px;">
-            <b>Looks like you’re already packed and ready ✈️</b><br>
-            You’re already logged in, so your adventures, memories, and future plans are waiting for you.
-            Head back to your dashboard to keep exploring.
-        </p>
-
-        <a class="login-button" href="{% url 'home' %}" style="display: inline-block; text-decoration: none;">
-            Browse your adventures
-        </a>
-    </div>
-    {% else %}      
-    <section class="double">
-        <div class="double-left">
-            <div style="display: flex; flex-direction: column; max-width: 480px;">
-                <h1 style="color: #35093e; margin-bottom: 16px">Plan the trip. Keep the memory.</h1>
-                <p style="color: #35093e; margin-bottom: 16px; max-width: 420px;">
-                    Organize destinations, transportation, lodging, activities, journal entries, and pictures
-                    all in one place.
-                </p>
+<main class="af-auth-page">
+    {% if request.user.is_authenticated %}
+        <section class="af-already">
+            <h1>You’re already logged in</h1>
+            <p>Your adventures, memories, and future plans are waiting for you.</p>
+            <a class="aa-button aa-primary" href="{% url 'home' %}">Browse your adventures</a>
+        </section>
+    {% else %}
+        <div class="af-login-layout">
+            <div class="af-login-photo">
+                <div>
+                    <h2>Plan the trip. Keep the memory.</h2>
+                    <p>
+                        Organize destinations, transportation, lodging, activities,
+                        journal entries, and pictures all in one place.
+                    </p>
+                </div>
             </div>
-        </div>
-        <div class="double-right">
-            <div class="log-card">
-                <h3 style="text-align: center; margin-bottom: 22px; font-size: 24px;"> Log in</h3>
 
-                <form class="login-form" action = "{% url 'project_login' %}" method="POST">
+            <div class="af-login-content">
+                <h1>Welcome back</h1>
+                <p class="af-intro">Log in to your travel archive.</p>
+
+                <form class="af-auth-form" action="{% url 'project_login' %}" method="post">
                     {% csrf_token %}
-                    {{form.as_table}}
+                    {{ form.non_field_errors }}
 
-                    <input class="login-button" type="submit" value="Login">
-                    <input type="hidden" name="next" value="{% url 'home' %}">
+                    {% for hidden in form.hidden_fields %}
+                        {{ hidden }}
+                        {{ hidden.errors }}
+                    {% endfor %}
+
+                    {% for field in form.visible_fields %}
+                        <div class="af-field">
+                            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+
+                            {% if field.field.widget.input_type == 'password' %}
+                                <div class="af-password">
+                                    {{ field }}
+                                    <button type="button" data-password-toggle
+                                        aria-controls="{{ field.id_for_label }}" aria-pressed="false">
+                                        Show
+                                    </button>
+                                </div>
+                            {% else %}
+                                {{ field }}
+                            {% endif %}
+
+                            <div id="{{ field.id_for_label }}_messages" class="af-messages">
+                                {% if field.help_text %}
+                                    <div class="af-help" id="{{ field.id_for_label }}_helptext">
+                                        {{ field.help_text|safe }}
+                                    </div>
+                                {% endif %}
+                                {{ field.errors }}
+                            </div>
+                        </div>
+                    {% endfor %}
+
+                    <input type="hidden" name="next" value="{% if next %}{{ next }}{% else %}{% url 'home' %}{% endif %}">
+                    <button class="aa-button aa-primary af-submit" type="submit">Log in</button>
                 </form>
 
-                <section class="section-header" style="gap: 60px; text-align: center;">
-                        <a href="{% url 'create_profile' %}" style="color: black;"> Need a profile?<span class="section-text"> <i>Create profile</i></span></a>
-            </section>
+                <p class="af-auth-footer">
+                    New here? <a href="{% url 'create_profile' %}">Create profile</a>
+                </p>
             </div>
-        </div>
-    </section>
+        </section>
     {% endif %}
 </main>
 {% endblock %}

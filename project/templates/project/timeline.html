@@ -1,0 +1,65 @@
+<div class="aa-itinerary">
+    <nav class="aa-date-rail" aria-label="Itinerary dates">
+        {% for day in days %}
+            <a href="#day-{{ day.date|date:'Y-m-d' }}">
+                <strong>{{ day.date|date:'M j' }}</strong>
+                <span>{{ day.date|date:'D' }}</span>
+            </a>
+        {% endfor %}
+    </nav>
+
+    <div class="aa-timeline">
+        {% for day in days %}
+            <section id="day-{{ day.date|date:'Y-m-d' }}" class="aa-day">
+                <h3>{{ day.date|date:'l, F j, Y' }}</h3>
+
+                {% for event in day.events %}
+                    {% with i=event.item %}
+                        <article class="aa-event">
+                            <div class="aa-event-time">
+                                {% if i.start_datetime.date < day.date %}
+                                    Continues
+                                {% else %}
+                                    {{ i.start_datetime|time:'g:i a' }}
+                                {% endif %}
+                            </div>
+
+                            <div class="aa-event-copy">
+                                <span class="aa-type">
+                                    {% if event.item_type == 'Transportation' %}
+                                        {% include 'project/icon.html' with mode=i.travel_type %}
+                                        {{ i.get_travel_type_display }}
+                                    {% elif event.item_type == 'Activity' %}
+                                        {% include 'project/icon.html' with mode='activity' %}
+                                        Activity
+                                    {% else %}
+                                        {% include 'project/icon.html' with mode='lodging' %}
+                                        Accommodation
+                                    {% endif %}
+                                </span>
+
+                                {% if event.item_type == 'Transportation' %}
+                                    <h4>
+                                        <a href="{% url 'transportation' i.pk %}">
+                                            {{ i.location }} → {{ i.final_location }}
+                                        </a>
+                                    </h4>
+                                {% elif event.item_type == 'Activity' %}
+                                    <h4><a href="{% url 'activity' i.pk %}">{{ i.location }}</a></h4>
+                                {% else %}
+                                    <h4><a href="{% url 'lodging' i.pk %}">{{ i.location }}</a></h4>
+                                {% endif %}
+
+                                <p>{{ i.start_datetime }} — {{ i.end_datetime }}</p>
+                            </div>
+                        </article>
+                    {% endwith %}
+                {% empty %}
+                    <p class="aa-muted aa-free-day">No plans for this day.</p>
+                {% endfor %}
+            </section>
+        {% empty %}
+            <p class="aa-empty">No itinerary dates available.</p>
+        {% endfor %}
+    </div>
+</div>

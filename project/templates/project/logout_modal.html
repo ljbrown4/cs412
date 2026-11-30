@@ -1,0 +1,13 @@
+<section class="aa-popover" aria-labelledby="logout-title">
+    <h2 id="logout-title">Log out of your account?</h2>
+    <p>You can sign back in anytime.</p>
+
+    <div class="aa-popover-actions">
+        <button type="button" class="aa-link-button" data-close-logout>Cancel</button>
+
+        <form action="{% url 'logout' %}" method="post" hx-boost="false">
+            {% csrf_token %}
+            <button class="aa-button aa-primary" type="submit">Log out</button>
+        </form>
+    </div>
+</section>

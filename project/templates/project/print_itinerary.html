@@ -1,49 +1,79 @@
 {% extends 'project/base.html' %}
 
 {% block content %}
+<main class="itinerary-print-page">
+    <header class="itinerary-print-heading">
+        <div>
+            <a class="itinerary-print-back" href="{% url 'adventure' adventure.pk %}">← Back to adventure</a>
+            <p class="itinerary-print-label">Trip itinerary</p>
+            <h1>{{ adventure.title }}</h1>
+            <p>{{ adventure.start_date }} — {{ adventure.end_date }}</p>
+        </div>
 
-<div class="wide-container">
-
-    <div class="print-header">
-        <h1>{{ adventure.title }} Itinerary</h1>
-        <p><b>{{ adventure.start_date }} - {{ adventure.end_date }}</b></p>
-
-        <button class="login-button" onclick="window.print()"> <!-- looked up how to print -->
+        <button class="aa-button aa-primary" type="button" onclick="window.print()">
             Save as PDF / Print
         </button>
-    </div>
-
-    <hr>
+    </header>
 
     {% for day, items in itinerary.items %}
+        <section class="itinerary-print-day">
+            <h2>{{ day|date:"l, F j, Y" }}</h2>
 
-        <h2 class="date-header">{{ day }}</h2>
+            {% for item in items %}
+                <article class="itinerary-print-event">
+                    <div class="itinerary-print-time">
+                        <strong>{{ item.start_datetime|date:"g:i a" }}</strong>
+                        <span>to {{ item.end_datetime|date:"g:i a" }}</span>
+                    </div>
 
-        {% for item in items %}
-            <div class="print-card">
+                    <div class="itinerary-print-copy">
+                        {% if item.travel_type %}
+                            <span class="itinerary-print-type">{{ item.get_travel_type_display }}</span>
+                        {% endif %}
 
-                <h2>{{ item.location }}</h2>
+                        <h3>
+                            {{ item.location }}
+                            {% if item.final_location %} → {{ item.final_location }}{% endif %}
+                        </h3>
 
-                <p><strong>Start:</strong> {{ item.start_datetime }}</p>
-                <p><strong>End:</strong> {{ item.end_datetime }}</p>
+                        <dl class="itinerary-print-facts">
+                            <div>
+                                <dt>Start</dt>
+                                <dd>{{ item.start_datetime|date:"M j, Y, g:i a" }}</dd>
+                            </div>
 
-                {% if item.price %}
-                    <p><strong>Price:</strong> ${{ item.price|floatformat:2 }}</p>
-                {% endif %}
+                            <div>
+                                <dt>End</dt>
+                                <dd>{{ item.end_datetime|date:"M j, Y, g:i a" }}</dd>
+                            </div>
 
-                {% if item.notes %}
-                    <p><strong>Notes:</strong> {{ item.notes }}</p>
-                {% endif %}
+                            {% if item.destination %}
+                                <div>
+                                    <dt>Destination</dt>
+                                    <dd>{{ item.destination.location }}</dd>
+                                </div>
+                            {% endif %}
 
-                {% if item.final_location %}
-                    <p><strong>Arrive At:</strong> {{ item.final_location }}</p>
-                {% endif %}
+                            {% if item.price != None %}
+                                <div>
+                                    <dt>Price</dt>
+                                    <dd>${{ item.price|floatformat:2 }}</dd>
+                                </div>
+                            {% endif %}
+                        </dl>
 
-            </div>
-        {% endfor %}
-
+                        {% if item.notes %}
+                            <div class="itinerary-print-notes">
+                                <strong>Notes</strong>
+                                <p>{{ item.notes|linebreaksbr }}</p>
+                            </div>
+                        {% endif %}
+                    </div>
+                </article>
+            {% endfor %}
+        </section>
+    {% empty %}
+        <p class="itinerary-print-empty">No itinerary items added yet.</p>
     {% endfor %}
-
-</div>
-
+</main>
 {% endblock %}

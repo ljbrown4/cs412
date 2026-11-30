@@ -1,0 +1,14 @@
+<a
+    class="aa-button aa-danger{% if compact %} aa-small{% endif %}"
+    href="{% url route pk %}"
+    hx-get="{% url route pk %}"
+    hx-target="#modal-root"
+    hx-swap="innerHTML"
+    aria-label="Delete {{ label }}"
+>
+    {% include 'project/icon.html' with mode='delete' %}
+
+    {% if not compact %}
+        Delete {{ label }}
+    {% endif %}
+</a>

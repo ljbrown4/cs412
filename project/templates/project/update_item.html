@@ -3,23 +3,58 @@
 # Description: this is the form for item updating -->
 {% extends 'project/base.html' %}
 
-{% block content%}
-<main class="container" style="align-items: center; align-content: center;">
-    <br>      
-    <div class="log-card" style="align-items: center; align-content: center; width: 100%; max-width: 700px;">
-        <h3 style="text-align: center;"> Update Item</h3>
-        <br>
-        <form class="login-form" action="{% url 'update_item' item.pk %}" method="POST" enctype="multipart/form-data">
-            {% csrf_token %}
+{% block content %}
+<main class="af-page af-small-page">
+    <a class="af-back" href="{% url 'packing_item' item.pk %}">← Back to packing item</a>
+    <h1>Edit packing item</h1>
 
-            {{ form.as_table }}
-            <input class="login-button" type="submit" value="Update Item">
-        </form>
-        <form action="{% url 'packing_item' item.pk %}" style="width: 100px;" method='GET'>
-            <input class="login-button" id="cancel" type="submit" value="Cancel">
-        </form>
-    </div>
+    <p class="af-context">
+        Adventure:
+        <a href="{% url 'adventure' item.adventure.pk %}">{{ item.adventure.title }}</a>
+    </p>
+
+    <form class="af-form" action="{% url 'update_item' item.pk %}" method="post">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+
+        {% for hidden in form.hidden_fields %}
+            {{ hidden }}
+            {{ hidden.errors }}
+        {% endfor %}
+
+        <div class="af-stack">
+            <div class="af-field">
+                <label for="{{ form.item.id_for_label }}">Item</label>
+                <input type="text" name="{{ form.item.html_name }}" id="{{ form.item.id_for_label }}"
+                    value="{{ form.item.value|default_if_none:'' }}"
+                    {% if form.item.field.required %}required{% endif %}>
+                {{ form.item.errors }}
+            </div>
+
+            <div class="af-field">
+                <label for="{{ form.item_type.id_for_label }}">Category</label>
+                {{ form.item_type }}
+                {{ form.item_type.errors }}
+            </div>
+
+            <div class="af-check">
+                {{ form.isPacked }}
+                <label for="{{ form.isPacked.id_for_label }}">Packed</label>
+                {{ form.isPacked.errors }}
+            </div>
+
+            <div class="af-field">
+                <label for="{{ form.notes.id_for_label }}">Notes</label>
+                <textarea name="{{ form.notes.html_name }}" id="{{ form.notes.id_for_label }}"
+                    rows="3"{% if form.notes.field.required %} required{% endif %}>{{ form.notes.value|default_if_none:'' }}</textarea>
+                {{ form.notes.errors }}
+            </div>
+        </div>
+
+        <div class="af-actions">
+            <a class="aa-button" href="{% url 'packing_item' item.pk %}">Cancel</a>
+            <button class="aa-button aa-primary" type="submit">Save changes</button>
+        </div>
+    </form>
 </main>
-{% endblock %} 
-
- 
+{% endblock %}

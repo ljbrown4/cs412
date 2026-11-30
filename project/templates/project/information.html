@@ -1,66 +1,217 @@
-<!-- # File: information.html
-# Author: Leigh Brown (ljbrown4@bu.edu), 4/18/2026
-# Description: informational page about the app -->
-
 {% extends 'project/base.html' %}
 
 {% block content %}
-<main class="container">
-    <br>
-    <section class="white-card" style="padding: 20px; max-width: 900px; margin: 0 auto;">
+<main class="archive-info-page">
+    <header class="archive-info-heading">
+        <p class="archive-info-label">Getting started</p>
+        <h1>About Adventure Archive</h1>
 
-        <h1 style="color: #35093e; margin-bottom: 16px;">About Adventure Archive</h1>
-
-        <p style="margin-bottom: 18px;">
-            Adventure Archive is your personal space to plan, organize, and remember your trips and adventures.
-            Instead of juggling notes, screenshots, and scattered bookings, everything lives in one place that is structured, simple, and easy to revisit.
+        <p>
+            Adventure Archive is a place to plan your trips and keep track of your
+            memories after they’re over. You can organize everything yourself or
+            invite friends to help plan with you.
         </p>
+    </header>
 
-        <h3 style="margin-top: 24px;">What you can do</h3>
+    <div class="archive-info-layout">
+        <div class="archive-info-main">
+            <section class="archive-info-section">
+                <h2>Start with an adventure</h2>
 
-        <p style="margin-bottom: 12px;">
-            Each adventure acts as a central hub for your trip. From there, you can break your journey into destinations and build out the details of each stop.
-        </p>
+                <p>
+                    Each adventure is the main page for a trip. Add a title, dates,
+                    budget, and a cover image if you want one. From there, you can
+                    add the different destinations you’re visiting.
+                </p>
 
-        <p style="margin-bottom: 12px;">
-            Within each destination, you can organize transportation, activities, and lodging, helping you keep track of both your plans and your actual experiences.
-        </p>
+                <div class="archive-info-path">
+                    <div>
+                        <strong>Adventure</strong>
+                        <span>The overall trip</span>
+                    </div>
 
-        <p style="margin-bottom: 12px;">
-            You can also write journal entries and upload media, turning your itinerary into a record of your trip — not just a plan.
-        </p>
+                    <div>
+                        <strong>Destinations</strong>
+                        <span>The places you’re visiting</span>
+                    </div>
 
-        <h3 style="margin-top: 24px;">How it’s structured</h3>
+                    <div>
+                        <strong>Plans &amp; memories</strong>
+                        <span>What you’re doing and what you want to remember</span>
+                    </div>
+                </div>
+            </section>
 
-        <p style="margin-bottom: 12px;">
-            Adventures contain destinations, and each destination contains the details of your stay. This structure keeps your trips organized without feeling overwhelming.
-        </p>
+            <section class="archive-info-section">
+                <h2>What you can add</h2>
 
-        <p style="margin-bottom: 12px;">
-            Dates are used throughout the app to automatically organize your itinerary, so everything appears in the order it happens.
-        </p>
+                <p>
+                    Within each destination, you can add the details of your stay
+                    so you don’t have to keep switching between notes, screenshots,
+                    and different apps.
+                </p>
 
-        <h3 style="margin-top: 24px;">Why this exists</h3>
+                <ul>
+                    <li>
+                        <strong>Transportation:</strong>
+                        how you’re getting somewhere, where you’re leaving from,
+                        where you’re going, and the travel times.
+                    </li>
+                    <li>
+                        <strong>Accommodations:</strong>
+                        where you’re staying and your check-in and check-out times.
+                    </li>
+                    <li>
+                        <strong>Activities:</strong>
+                        what you want to do and when you’re planning to do it.
+                    </li>
+                    <li>
+                        <strong>Journal entries:</strong>
+                        things you want to write about your trip. You can also
+                        attach photos and videos to each entry.
+                    </li>
+                    <li>
+                        <strong>Packing:</strong>
+                        a list of what you need to bring and what you’ve already packed.
+                    </li>
+                </ul>
 
-        <p style="margin-bottom: 12px;">
-            Planning a trip usually involves multiple apps, tabs, and documents. Adventure Archive brings everything together into one clear, consistent layout.
-        </p>
+                <p>
+                    Your transportation, accommodations, and activities are organized
+                    by date in the itinerary. You can also see your budget and total
+                    recorded expenses on the adventure page, and print your itinerary
+                    or save it as a PDF.
+                </p>
+            </section>
 
-        <p style="margin-bottom: 12px;">
-            It’s designed not just for planning, but for remembering, so when your trip is over, you still have a structured timeline of everything you did.
-        </p>
+            <section class="archive-info-section">
+                <h2>Adding friends</h2>
 
-        <p style="margin-top: 24px; color: #6f6a67;">
-            Whether you're planning ahead or looking back, Adventure Archive helps you keep your experiences organized and meaningful.
-        </p>
+                <p>
+                    Instead of searching for someone’s username, you can share your
+                    profile link or have them scan your QR code.
+                </p>
 
-        <div style="margin-top: 28px; display: flex; justify-content: center;">
-            <a class="toolbar-button" href="{% url 'home' %}">
-                Back to dashboard
-            </a>
+                <ol>
+                    <li>Go to your profile and click <strong>Share profile</strong>.</li>
+                    <li>Copy your link, send it by text or email, or show someone your QR code.</li>
+                    <li>They can sign in, open your profile link, and send a friend request.</li>
+                    <li>You can accept or decline it on the <strong>Friends</strong> page.</li>
+                </ol>
+
+                <p>
+                    Being friends doesn’t automatically let someone see your trips.
+                    You still choose which adventures you want to share with them.
+                </p>
+            </section>
+
+            <section class="archive-info-section">
+                <h2>Sharing an adventure</h2>
+
+                <p>
+                    If you created an adventure, you can open <strong>Manage members</strong>
+                    and invite one of your friends. Choose whether you want them to
+                    be a viewer or an editor before sending the invitation.
+                </p>
+
+                <p>
+                    They’ll find it on their <strong>Invitations</strong> page and can
+                    accept or decline. They won’t have access to the adventure until
+                    they accept.
+                </p>
+
+                <p>
+                    You can change their role or remove their access later. You can
+                    also cancel an invitation if they haven’t accepted it yet.
+                </p>
+
+                <p>
+                    Removing someone as a friend doesn’t remove them from adventures
+                    you’ve already shared. If you want to remove that access too,
+                    do that through <strong>Manage members</strong>.
+                </p>
+            </section>
+
+            <section class="archive-info-section">
+                <h2>Finding your trips</h2>
+
+                <p>
+                    Home, Destinations, and Journals have separate tabs for your own
+                    adventures and ones shared with you. Shared items show who owns
+                    the adventure and whether you’re a viewer or editor.
+                </p>
+
+                <p>
+                    For journals, the tabs are based on who owns the adventure,
+                    not who wrote or last edited the entry.
+                </p>
+
+                <p>
+                    You can also use search to look through everything you have
+                    access to, just your own adventures, or just shared ones.
+                </p>
+            </section>
         </div>
 
-    </section>
+        <aside class="archive-info-side">
+            <section class="archive-info-permissions">
+                <h2>What each role can do</h2>
 
+                <dl>
+                    <div>
+                        <dt>Owner</dt>
+                        <dd>
+                            The person who created the adventure. They can add,
+                            edit, and delete content, invite friends, and manage
+                            everyone’s access.
+                        </dd>
+                    </div>
+
+                    <div>
+                        <dt>Editor</dt>
+                        <dd>
+                            Can view the adventure and help add or edit its content,
+                            but can’t delete anything or manage members.
+                        </dd>
+                    </div>
+
+                    <div>
+                        <dt>Viewer</dt>
+                        <dd>
+                            Can look through the adventure, including its journals
+                            and media, and print the itinerary, but can’t make changes.
+                        </dd>
+                    </div>
+                </dl>
+
+                <p>
+                    Only the owner can delete anything because those changes
+                    can’t be undone.
+                </p>
+            </section>
+
+            <section class="archive-info-credit">
+                <h2>Keeping track of edits</h2>
+
+                <p>
+                    Transportation, activities, accommodations, and journal entries
+                    show who last edited them. Media shows who uploaded it.
+                </p>
+
+                <p>
+                    Editing something doesn’t make you the owner. This just helps
+                    everyone see who made the most recent change; it doesn’t save
+                    older versions or let you undo an edit.
+                </p>
+            </section>
+
+            <div class="archive-info-links">
+                <a class="aa-button aa-primary" href="{% url 'home' %}">Go to your dashboard</a>
+                <a class="aa-button" href="{% url 'profile_share' %}">Share your profile</a>
+                <a class="aa-button" href="{% url 'friends' %}">Friends &amp; requests</a>
+                <a class="aa-button" href="{% url 'adventure_invitations' %}">Adventure invitations</a>
+            </div>
+        </aside>
+    </div>
 </main>
 {% endblock %}

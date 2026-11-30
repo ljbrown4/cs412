@@ -3,22 +3,94 @@
 # Description: this is the form for transportation updating -->
 {% extends 'project/base.html' %}
 
-{% block content%}
-<main class="container" style="align-items: center; align-content: center;">
-    <br>      
-    <div class="log-card" style="align-items: center; align-content: center; width: 100%; max-width: 700px;">
-        <h3 style="text-align: center;"> Update Transportation</h3>
-        <br>
-        <form class="login-form" action="{% url 'update_transportation' transportation.pk %}" method="POST" enctype="multipart/form-data">
-            {% csrf_token %}
-            {{ form.as_table }}
-            <input class="login-button" type="submit" value="Update Transportation">
-        </form>
-        <form action="{% url 'transportation' transportation.pk %}" style="width: 100px;" method='GET'>
-            <input class="login-button" id="cancel" type="submit" value="Cancel">
-        </form>
-    </div>
-</main>
-{% endblock %} 
+{% block content %}
+<main class="af-page">
+    <a class="af-back" href="{% url 'transportation' transportation.pk %}">← Back to transportation</a>
+    <h1>Edit transportation</h1>
 
- 
+    <p class="af-context">
+        Destination:
+        <a href="{% url 'destination' transportation.destination.pk %}">{{ transportation.destination.location }}</a>
+    </p>
+
+    <form class="af-form" action="{% url 'update_transportation' transportation.pk %}" method="post">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+
+        {% for hidden in form.hidden_fields %}
+            {{ hidden }}
+            {{ hidden.errors }}
+        {% endfor %}
+
+        <section class="af-form-section">
+            <h2>Route</h2>
+
+            <div class="af-route-row">
+                <div class="af-field">
+                    <label for="{{ form.travel_type.id_for_label }}">Travel type</label>
+                    {{ form.travel_type }}
+                    {{ form.travel_type.errors }}
+                </div>
+
+                <div class="af-field">
+                    <label for="{{ form.location.id_for_label }}">Departure location</label>
+                    <input type="text" name="{{ form.location.html_name }}" id="{{ form.location.id_for_label }}"
+                        value="{{ form.location.value|default_if_none:'' }}"
+                        {% if form.location.field.required %}required{% endif %}>
+                    {{ form.location.errors }}
+                </div>
+
+                <div class="af-field">
+                    <label for="{{ form.final_location.id_for_label }}">Arrival location</label>
+                    <input type="text" name="{{ form.final_location.html_name }}" id="{{ form.final_location.id_for_label }}"
+                        value="{{ form.final_location.value|default_if_none:'' }}"
+                        {% if form.final_location.field.required %}required{% endif %}>
+                    {{ form.final_location.errors }}
+                </div>
+            </div>
+        </section>
+
+        <section class="af-form-section">
+            <h2>Schedule</h2>
+
+            <div class="af-two-fields">
+                <div class="af-field">
+                    <label for="{{ form.start_datetime.id_for_label }}">Departure date and time</label>
+                    {{ form.start_datetime }}
+                    {{ form.start_datetime.errors }}
+                </div>
+
+                <div class="af-field">
+                    <label for="{{ form.end_datetime.id_for_label }}">Arrival date and time</label>
+                    {{ form.end_datetime }}
+                    {{ form.end_datetime.errors }}
+                </div>
+            </div>
+        </section>
+
+        <section class="af-form-section">
+            <h2>Additional information</h2>
+
+            <div class="af-price-notes">
+                <div class="af-field">
+                    <label for="{{ form.price.id_for_label }}">Price ($)</label>
+                    {{ form.price }}
+                    {{ form.price.errors }}
+                </div>
+
+                <div class="af-field">
+                    <label for="{{ form.notes.id_for_label }}">Notes</label>
+                    <textarea name="{{ form.notes.html_name }}" id="{{ form.notes.id_for_label }}"
+                        rows="3"{% if form.notes.field.required %} required{% endif %}>{{ form.notes.value|default_if_none:'' }}</textarea>
+                    {{ form.notes.errors }}
+                </div>
+            </div>
+        </section>
+
+        <div class="af-actions">
+            <a class="aa-button" href="{% url 'transportation' transportation.pk %}">Cancel</a>
+            <button class="aa-button aa-primary" type="submit">Save changes</button>
+        </div>
+    </form>
+</main>
+{% endblock %}
