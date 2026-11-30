@@ -1,0 +1,8 @@
+Hi {{ username }},
+
+Verify your recovery email for Adventure Archive:
+{{ verify_url }}
+
+Open the link while signed in to the account named above, then select Verify email.
+
+This link expires in 24 hours. If you didn’t request it, you can ignore this message.

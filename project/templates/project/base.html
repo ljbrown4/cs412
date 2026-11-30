@@ -73,6 +73,25 @@
         </div>
     </header>
 
+    {% if show_recovery_email_prompt %}
+        <aside class="recovery-banner" aria-label="Account recovery">
+            <p>
+                {% if recovery_email_pending %}
+                    Check your email to finish setting up account recovery.
+                {% else %}
+                    Add a recovery email so you don’t lose access to your account.
+                {% endif %}
+            </p>
+            <a href="{% url 'recovery_email' %}">{% if recovery_email_pending %}Finish setup{% else %}Add email{% endif %} →</a>
+        </aside>
+    {% endif %}
+
+    {% if messages %}
+        <div class="recovery-messages" role="status">
+            {% for message in messages %}<p>{{ message }}</p>{% endfor %}
+        </div>
+    {% endif %}
+
     {% block content %}
     {% endblock %}
 
@@ -80,3 +99,4 @@
     <div id="aa-feedback" role="status"></div>
 </body>
 </html>
+

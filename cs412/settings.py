@@ -75,6 +75,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'project.views.recovery_email_context',
             ],
         },
     },
@@ -163,3 +164,35 @@ REST_FRAMEWORK = {
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 10,
 }
+
+## for recovery email 
+import os
+from importlib import import_module
+
+try:
+    mail_settings = import_module('cs412.mail_settings')
+except ModuleNotFoundError as error:
+    if error.name != 'cs412.mail_settings': raise
+    mail_settings = None
+
+RECOVERY_TOKEN_SECRET = os.environ.get(
+    'RECOVERY_TOKEN_SECRET',
+    getattr(mail_settings, 'RECOVERY_TOKEN_SECRET', '')
+)
+
+ARCHIVE_PUBLIC_ORIGIN = os.environ.get(
+    'ARCHIVE_PUBLIC_ORIGIN',
+    getattr(mail_settings, 'ARCHIVE_PUBLIC_ORIGIN', 'http://127.0.0.1:8000')
+)
+
+EMAIL_BACKEND = getattr(mail_settings, 'EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend')
+EMAIL_HOST = getattr(mail_settings, 'EMAIL_HOST', '')
+EMAIL_PORT = getattr(mail_settings, 'EMAIL_PORT', 587)
+EMAIL_USE_TLS = getattr(mail_settings, 'EMAIL_USE_TLS', True)
+EMAIL_USE_SSL = getattr(mail_settings, 'EMAIL_USE_SSL', False)
+EMAIL_HOST_USER = getattr(mail_settings, 'EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD = getattr(mail_settings, 'EMAIL_HOST_PASSWORD', '')
+DEFAULT_FROM_EMAIL = getattr(mail_settings, 'DEFAULT_FROM_EMAIL', 'Adventure Archive <noreply@example.com>')
+
+EMAIL_TIMEOUT = 10
+PASSWORD_RESET_TIMEOUT = 3600

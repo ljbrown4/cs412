@@ -241,8 +241,9 @@ class CreateProfileView(CreateView):
     form_class = CreateProfileForm
     template_name = "project/create_profile.html"
 
+    @transaction.atomic
     def form_valid(self, form):
-        user_form = UserCreationForm(self.request.POST)
+        user_form = CreateLoginForm(self.request.POST)
 
         if not user_form.is_valid():
             context = self.get_context_data(form=form)
@@ -254,8 +255,11 @@ class CreateProfileView(CreateView):
 
         # attach profile to auth user
         form.instance.user = new_user
+        form.instance.pending_email = user_form.cleaned_data['email']
 
         response = super().form_valid(form)
+
+        queue_verification_email(self.request, self.object)
 
         # log them in immediately after both user + profile are saved
         login(
@@ -271,7 +275,7 @@ class CreateProfileView(CreateView):
         context = super().get_context_data(**kwargs)
 
         if 'user_form' not in context:
-            context['user_form'] = UserCreationForm()
+            context['user_form'] = CreateLoginForm(self.request.POST or None)
 
         context['back_url'] = reverse('project_login')
         return context
@@ -2638,3 +2642,221 @@ class AdventureInvitationsView(ProfileRequiredMixin, TemplateView):
         return redirect('adventure_invitations')
 
 
+
+
+
+# Email verification and password recovery
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth import views as auth_views
+from django.contrib.auth.tokens import PasswordResetTokenGenerator
+from django.core import signing
+from django.core.mail import send_mail
+from django.core.exceptions import ImproperlyConfigured
+from django.db import IntegrityError
+from django.template.loader import render_to_string
+from django.utils.decorators import method_decorator
+from django.views.decorators.debug import sensitive_post_parameters
+from django.views.decorators.cache import never_cache
+from urllib.parse import urlsplit
+import logging
+import uuid
+
+
+recovery_logger = logging.getLogger(__name__)
+
+
+def recovery_ready():
+    return len(getattr(settings, 'RECOVERY_TOKEN_SECRET', '')) >= 32
+
+
+def recovery_origin():
+    origin = settings.ARCHIVE_PUBLIC_ORIGIN.rstrip('/')
+    parts = urlsplit(origin)
+    if parts.scheme not in ['http', 'https'] or not parts.netloc or parts.path or parts.query or parts.fragment or parts.username:
+        raise ImproperlyConfigured('ARCHIVE_PUBLIC_ORIGIN must be an origin such as https://cs-webapps.bu.edu, without a path.')
+    return origin
+
+
+def recovery_email_context(request):
+    profile = None
+    if request.user.is_authenticated:
+        profile = Profile.objects.filter(user=request.user).only('recovery_email', 'pending_email').first()
+    current_page = request.resolver_match.url_name if request.resolver_match else ''
+    return {
+        'show_recovery_email_prompt': bool(profile and not profile.recovery_email and current_page not in ['recovery_email', 'verify_recovery_email']),
+        'recovery_email_pending': bool(profile and profile.pending_email),
+    }
+
+
+def queue_verification_email(request, profile):
+    if not recovery_ready():
+        messages.warning(request, 'Your account is saved, but email verification is temporarily unavailable. You can try again from your profile.')
+        return
+    now = timezone.now()
+    recent = now - timedelta(seconds=60)
+    if (profile.email_sent_at and profile.email_sent_at > recent) or Profile.objects.filter(pending_email=profile.pending_email, email_sent_at__gt=recent).exclude(pk=profile.pk).exists():
+        messages.info(request, 'A verification email was recently sent. Please wait a minute before requesting another.')
+        return
+    profile.email_sent_at = now
+    profile.save(update_fields=['email_sent_at'])
+    token = signing.dumps({'profile': profile.pk, 'email': profile.pending_email, 'nonce': str(profile.email_token)}, key=settings.RECOVERY_TOKEN_SECRET, salt='project.recovery-email')
+    url = recovery_origin() + reverse('verify_recovery_email', args=[token])
+    email = profile.pending_email
+    nonce = profile.email_token
+    text = render_to_string('project/verify_email_message.txt', {'username': profile.user.username, 'verify_url': url})
+
+    def deliver():
+        try:
+            send_mail('Verify your Adventure Archive email', text, settings.DEFAULT_FROM_EMAIL, [email], fail_silently=False)
+            messages.success(request, 'Check your inbox for a verification link. It expires in 24 hours.')
+        except Exception:
+            recovery_logger.exception('Could not send a recovery-email verification message.')
+            Profile.objects.filter(pk=profile.pk, email_token=nonce).update(email_sent_at=None)
+            messages.error(request, 'We couldn’t send the verification email right now. You can try again from your profile.')
+
+    transaction.on_commit(deliver)
+
+
+@method_decorator(sensitive_post_parameters('current_password'), name='dispatch')
+class RecoveryEmailView(ProfileRequiredMixin, TemplateView):
+    template_name = 'project/recovery_email.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        profile = self.get_profile()
+        context['profile'] = profile
+        context['pfp'] = profile.profile_image
+        context['back_url'] = reverse('profile')
+        context['form'] = kwargs.get('form', RecoveryEmailForm(profile=profile))
+        return context
+
+    @transaction.atomic
+    def post(self, request, *args, **kwargs):
+        profile = Profile.objects.select_for_update().select_related('user').get(pk=self.get_profile().pk)
+        action = request.POST.get('action', 'save')
+        if action == 'cancel':
+            profile.pending_email = ''
+            profile.email_token = uuid.uuid4()
+            profile.save(update_fields=['pending_email', 'email_token'])
+            messages.info(request, 'Pending email verification cancelled.')
+        elif action == 'resend':
+            if not profile.pending_email: return HttpResponseBadRequest('There is no pending email to verify.')
+            queue_verification_email(request, profile)
+        elif action == 'save':
+            form = RecoveryEmailForm(request.POST, profile=profile)
+            if not form.is_valid(): return self.render_to_response(self.get_context_data(form=form), status=400)
+            email = form.cleaned_data['email']
+            if email == profile.recovery_email:
+                form.add_error('email', 'This email is already verified.')
+                return self.render_to_response(self.get_context_data(form=form), status=400)
+            if email != profile.pending_email:
+                profile.pending_email = email
+                profile.email_token = uuid.uuid4()
+                # Keep the send cooldown when changing a pending address.
+                profile.save(update_fields=['pending_email', 'email_token'])
+            queue_verification_email(request, profile)
+        else: return HttpResponseBadRequest('Choose a valid action.')
+        return redirect('recovery_email')
+
+
+@method_decorator(never_cache, name='dispatch')
+class VerifyRecoveryEmailView(ProfileRequiredMixin, TemplateView):
+    template_name = 'project/verify_email.html'
+
+    def valid_token(self, profile):
+        if not recovery_ready(): return False
+        try:
+            data = signing.loads(self.kwargs['token'], key=settings.RECOVERY_TOKEN_SECRET, salt='project.recovery-email', max_age=86400, fallback_keys=[])
+        except signing.BadSignature:
+            return False
+        return bool(profile.pending_email and data.get('profile') == profile.pk and data.get('email') == profile.pending_email and data.get('nonce') == str(profile.email_token))
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        profile = self.get_profile()
+        context['profile'] = profile
+        context['pfp'] = profile.profile_image
+        context['back_url'] = reverse('recovery_email')
+        context['valid_link'] = self.valid_token(profile)
+        return context
+
+    def post(self, request, *args, **kwargs):
+        try:
+            with transaction.atomic():
+                profile = Profile.objects.select_for_update().select_related('user').get(pk=self.get_profile().pk)
+                if not self.valid_token(profile):
+                    return self.render_to_response(self.get_context_data(), status=400)
+                if Profile.objects.filter(recovery_email__iexact=profile.pending_email).exclude(pk=profile.pk).exists():
+                    messages.error(request, 'This address is already being used for recovery by another account. Please choose another email.')
+                    return redirect('recovery_email')
+                profile.recovery_email = profile.pending_email.lower()
+                profile.pending_email = ''
+                profile.email_token = uuid.uuid4()
+                profile.email_sent_at = None
+                profile.reset_email_sent_at = None
+                profile.save(update_fields=['recovery_email', 'pending_email', 'email_token', 'email_sent_at', 'reset_email_sent_at'])
+                profile.user.email = profile.recovery_email
+                profile.user.save(update_fields=['email'])
+        except IntegrityError:
+            messages.error(request, 'This email is already being used for recovery. Please choose another address.')
+            return redirect('recovery_email')
+        messages.success(request, 'Your recovery email is verified. You can now use it if you forget your username or password.')
+        return redirect('recovery_email')
+
+
+class RecoveryTokenGenerator(PasswordResetTokenGenerator):
+    # Recovery links use a separate private key, not a key committed with the coursework.
+    @property
+    def secret(self):
+        if not recovery_ready(): raise ImproperlyConfigured('Configure a private RECOVERY_TOKEN_SECRET before enabling account recovery.')
+        return settings.RECOVERY_TOKEN_SECRET
+
+    @property
+    def secret_fallbacks(self):
+        return []
+
+    def _make_hash_value(self, user, timestamp):
+        email = Profile.objects.filter(user=user).values_list('recovery_email', flat=True).first() or ''
+        return super()._make_hash_value(user, timestamp) + email
+
+
+recovery_tokens = RecoveryTokenGenerator()
+
+
+class ArchivePasswordResetView(auth_views.PasswordResetView):
+    form_class = RecoveryPasswordResetForm
+    template_name = 'project/password_reset.html'
+    email_template_name = 'project/password_reset_message.txt'
+    subject_template_name = 'project/password_reset_subject.txt'
+    token_generator = recovery_tokens
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['back_url'] = reverse('project_login')
+        return context
+
+    def form_valid(self, form):
+        if not recovery_ready():
+            form.add_error(None, 'Account recovery is temporarily unavailable. Please try again later.')
+            return self.form_invalid(form)
+        origin = urlsplit(recovery_origin())
+        form.save(domain_override=origin.netloc, use_https=origin.scheme == 'https', token_generator=self.token_generator, from_email=settings.DEFAULT_FROM_EMAIL, email_template_name=self.email_template_name, subject_template_name=self.subject_template_name, request=self.request)
+        return redirect('archive_password_reset_done')
+
+
+class ArchivePasswordResetConfirmView(auth_views.PasswordResetConfirmView):
+    template_name = 'project/password_reset_confirm.html'
+    token_generator = recovery_tokens
+
+    def get_user(self, uidb64):
+        user = super().get_user(uidb64)
+        if not user or not user.is_active or not user.has_usable_password() or not recovery_ready(): return None
+        profile = Profile.objects.filter(user=user, recovery_email__isnull=False).first()
+        if not profile or not profile.recovery_email or user.email.lower() != profile.recovery_email.lower(): return None
+        return user
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['back_url'] = reverse('project_login')
+        return context

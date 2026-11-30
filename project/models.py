@@ -13,6 +13,11 @@ from django.core.validators import URLValidator, FileExtensionValidator #googled
 class Profile(models.Model): 
     ''' Class that encapsulates data for user profiles'''
 
+    recovery_email = models.EmailField(null=True, blank=True, unique=True)
+    pending_email = models.EmailField(blank=True)
+    email_token = models.UUIDField(default=uuid.uuid4, editable=False)
+    email_sent_at = models.DateTimeField(null=True, blank=True)
+    reset_email_sent_at = models.DateTimeField(null=True, blank=True)
     display_name = models.TextField(blank=True)
     bio_text = models.TextField(blank=True)
     join_date = models.DateTimeField(auto_now_add=True)
@@ -357,8 +362,6 @@ class AdventureInvitation(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=['adventure', 'to_profile'], name='unique_adventure_invitation')]
 
-
-
 class PlanningTask(models.Model):
     """a task to finish before or during a trip"""
     task = models.CharField(max_length=200)
@@ -373,10 +376,8 @@ class PlanningTask(models.Model):
     def __str__(self):
         return self.task
 
-
 class AdventureTask(PlanningTask):
     adventure = models.ForeignKey(Adventure, on_delete=models.CASCADE, related_name='tasks')
-
 
 class DestinationTask(PlanningTask):
     destination = models.ForeignKey(Destination, on_delete=models.CASCADE, related_name='tasks')

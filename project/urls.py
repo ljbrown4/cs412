@@ -2,13 +2,20 @@
 # Author: Leigh Brown (ljbrown4@bu.edu), 4/15/2026
 # Description: paths to each page
 
-from django.urls import path
+from django.urls import path, reverse_lazy
 from django.conf import settings
 from . import views
 from .views import *
 from django.contrib.auth import views as auth_views
 
 urlpatterns = [
+    path('profile/email/', RecoveryEmailView.as_view(), name='recovery_email'),
+    path('profile/email/verify/<str:token>/', VerifyRecoveryEmailView.as_view(), name='verify_recovery_email'),
+    path('password/reset/', ArchivePasswordResetView.as_view(), name='archive_password_reset'),
+    path('password/reset/sent/', auth_views.PasswordResetDoneView.as_view(template_name='project/password_reset_done.html', extra_context={'back_url': reverse_lazy('project_login')}), name='archive_password_reset_done'),
+    path('password/reset/<uidb64>/<token>/', ArchivePasswordResetConfirmView.as_view(success_url=reverse_lazy('archive_password_reset_complete')), name='archive_password_reset_confirm'),
+    path('password/reset/complete/', auth_views.PasswordResetCompleteView.as_view(template_name='project/password_reset_complete.html', extra_context={'back_url': reverse_lazy('project_login')}), name='archive_password_reset_complete'),
+
     #adventure urls
     path('', AdventureListView.as_view(), name="home"),
     path('home', AdventureListView.as_view(), name="home"),
@@ -90,3 +97,4 @@ urlpatterns = [
     path('invitations/', AdventureInvitationsView.as_view(), name='adventure_invitations'),
     path('profile/<int:pk>/', OtherProfileDetailView.as_view(), name='other_profile'),
 ]
+

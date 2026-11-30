@@ -364,3 +364,64 @@ class PlanningNotesForm(forms.Form):
 
 class PlanningTaskForm(forms.Form):
     task = forms.CharField(max_length=200, label='New task', widget=forms.TextInput(attrs={'placeholder': 'Find a hotel, compare flights, book tickets…'}))
+
+
+
+# Signup and account recovery
+from django.contrib.auth.forms import UserCreationForm, PasswordResetForm
+from django.utils import timezone
+from datetime import timedelta
+
+
+class CreateLoginForm(UserCreationForm):
+    email = forms.EmailField(label='Recovery email', max_length=254, help_text='We’ll send a link to verify this address. You’ll still log in with your username.')
+
+    class Meta(UserCreationForm.Meta):
+        fields = ['username', 'email']
+
+    def clean_email(self):
+        email = self.cleaned_data['email'].strip().lower()
+        if Profile.objects.filter(recovery_email__iexact=email).exists():
+            raise ValidationError('This email is already being used for account recovery. Try the forgot-password link instead.')
+        return email
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        # Only copy the email onto User after the address is verified.
+        user.email = ''
+        if commit: user.save()
+        return user
+
+
+class RecoveryEmailForm(forms.Form):
+    email = forms.EmailField(label='Recovery email', max_length=254)
+    current_password = forms.CharField(label='Current password', widget=forms.PasswordInput(attrs={'autocomplete': 'current-password'}))
+
+    def __init__(self, *args, profile, **kwargs):
+        self.profile = profile
+        super().__init__(*args, **kwargs)
+
+    def clean_email(self):
+        email = self.cleaned_data['email'].strip().lower()
+        if Profile.objects.filter(recovery_email__iexact=email).exclude(pk=self.profile.pk).exists():
+            raise ValidationError('This email is already being used by another account.')
+        return email
+
+    def clean_current_password(self):
+        password = self.cleaned_data['current_password']
+        if not self.profile.user.check_password(password): raise ValidationError('Your current password is incorrect.')
+        return password
+
+
+class RecoveryPasswordResetForm(PasswordResetForm):
+    def get_users(self, email):
+        # Only verified Adventure Archive addresses can recover these accounts.
+        profiles = Profile.objects.filter(recovery_email__iexact=email.strip()).select_related('user')
+        now = timezone.now()
+        for profile in profiles:
+            user = profile.user
+            if not user.is_active or not user.has_usable_password(): continue
+            if user.email.lower() != profile.recovery_email.lower(): continue
+            # Persist the cooldown so repeated requests do not send repeated emails.
+            sent = Profile.objects.filter(pk=profile.pk).filter(Q(reset_email_sent_at__isnull=True) | Q(reset_email_sent_at__lt=now - timedelta(seconds=60))).update(reset_email_sent_at=now)
+            if sent: yield user

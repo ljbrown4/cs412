@@ -1,0 +1,35 @@
+{% extends 'project/base.html' %}
+
+{% block content %}
+<main class="af-page af-small-page">
+    {% if valid_link %}
+        <h1>Verify your recovery email</h1>
+
+        <p>
+            Use <strong>{{ profile.pending_email }}</strong>
+            to recover your Adventure Archive account?
+        </p>
+
+        <form method="post" class="af-actions">
+            {% csrf_token %}
+
+            <a class="aa-button" href="{% url 'recovery_email' %}">Back</a>
+
+            <button class="aa-button aa-primary" type="submit">
+                Verify email
+            </button>
+        </form>
+    {% else %}
+        <h1>This verification link isn’t valid</h1>
+
+        <p>
+            It may have expired, already been used, or belong to a different
+            account. Sign in to the account that requested it, or request a new link.
+        </p>
+
+        <a class="aa-button aa-primary" href="{% url 'recovery_email' %}">
+            Recovery email settings
+        </a>
+    {% endif %}
+</main>
+{% endblock %}

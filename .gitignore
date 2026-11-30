@@ -4,4 +4,5 @@ __pycache__/
 db.sqlite3
 db.sqlite3-*
 media/
+cs412/mail_settings.py
 # so they don't keep getting pushed to github

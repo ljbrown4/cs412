@@ -1,0 +1,57 @@
+{% extends 'project/base.html' %}
+{% block content %}
+<main class="af-page af-small-page">
+    <a class="af-back" href="{% url 'profile' %}">← Back to profile</a>
+    <h1>Recovery email</h1>
+    <p class="af-context">You’ll still log in with your username. This email helps if you forget your username or password.</p>
+
+    {% if profile.recovery_email %}
+        <section class="recovery-status">
+            <h2>Verified email</h2>
+            <p>{{ profile.recovery_email }}</p>
+            <p>This address stays active until you verify a replacement.</p>
+        </section>
+    {% else %}
+        <p class="recovery-status">You haven’t verified a recovery email yet.</p>
+    {% endif %}
+
+    {% if profile.pending_email %}
+        <section class="recovery-status">
+            <h2>Waiting for verification</h2>
+            <p>{{ profile.pending_email }}</p>
+            <p>Open the link in your email while signed in to this account. It expires after 24 hours.</p>
+            <div class="aa-actions">
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="resend">
+                    <button class="aa-button" type="submit">Resend verification</button>
+                </form>
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="cancel">
+                    <button class="aa-button" type="submit">Cancel pending change</button>
+                </form>
+            </div>
+        </section>
+    {% endif %}
+
+    <form class="af-form" method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="save">
+        <h2>{% if profile.recovery_email %}Change recovery email{% else %}Add recovery email{% endif %}</h2>
+        {{ form.non_field_errors }}
+        {% for field in form %}
+            <div class="af-field">
+                {{ field.label_tag }}
+                {{ field }}
+                {{ field.errors }}
+            </div>
+            <br>
+        {% endfor %}
+        <div class="af-actions">
+            <a class="aa-button" href="{% url 'profile' %}">Cancel</a>
+            <button class="aa-button aa-primary" type="submit">Send verification link</button>
+        </div>
+    </form>
+</main>
+{% endblock %}
