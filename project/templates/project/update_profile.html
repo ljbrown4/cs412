@@ -1,40 +1,86 @@
- <!-- # File: update_adventure.html
+ <!-- # File: update_profile.html
 # Author: Leigh Brown (ljbrown4@bu.edu), 4/15/2026
 # Description: this is the form for adventure updating -->
 {% extends 'project/base.html' %}
 
-{% block content%}
-<main class="container" style="align-items: center; align-content: center;">
-    <br>      
-    <div class="log-card" style="align-items: center; align-content: center; width: 100%; max-width: 700px;">
-        <h3 style="text-align: center;"> Update Profile</h3>
-        <br>
-        <form class="login-form" action="{% url 'update_profile' %}" method="POST" enctype="multipart/form-data">
-            {% csrf_token %}
-            <div style="display: flex; flex-wrap: wrap; gap: 30px; justify-content: center;">
-                {% if profile.profile_image %}
-                <div style="margin-bottom: 16px;">
-                    <p><b>Current profile image:</b></p>
-                    <img src="{{ profile.profile_image.url }}" style="width: 100%; max-width: 260px; border-radius: 14px;">
-                </div>
-            {% endif %}
+{% block content %}
+<main class="af-page">
+    <a class="af-back" href="{% url 'profile' %}">← Back to profile</a>
+    <h1>Edit profile</h1>
 
-            {% if profile.cover_image %}
-                <div style="margin-bottom: 16px;">
-                    <p><b>Current cover image:</b></p>
-                    <img src="{{ profile.cover_image.url }}" style="width: 100%; max-width: 260px; border-radius: 14px;">
-                </div>
-            {% endif %}
-            </div>
+    <form class="af-form" action="{% url 'update_profile' %}" method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
 
-            {{ form.as_table }}
-            <input class="login-button" type="submit" value="Update Profile">
-        </form>
-        <form action="{% url 'profile' %}" style="width: 100px;" method='GET'>
-            <input class="login-button" id="cancel" type="submit" value="Cancel">
-        </form>
-    </div>
+        {% for hidden in form.hidden_fields %}
+            {{ hidden }}
+            {{ hidden.errors }}
+        {% endfor %}
+
+        <div class="af-profile-layout">
+            <section>
+                <h2>Profile details</h2>
+
+                <div class="af-stack">
+                    <div class="af-field">
+                        <label for="{{ form.display_name.id_for_label }}">Display name</label>
+                        <input type="text" name="{{ form.display_name.html_name }}"
+                            id="{{ form.display_name.id_for_label }}"
+                            value="{{ form.display_name.value|default_if_none:'' }}"
+                            {% if form.display_name.field.required %}required{% endif %}>
+                        {{ form.display_name.errors }}
+                    </div>
+
+                    <div class="af-field">
+                        <label for="{{ form.bio_text.id_for_label }}">Bio</label>
+                        <textarea name="{{ form.bio_text.html_name }}" id="{{ form.bio_text.id_for_label }}"
+                            rows="4"{% if form.bio_text.field.required %} required{% endif %}>{{ form.bio_text.value|default_if_none:'' }}</textarea>
+                        {{ form.bio_text.errors }}
+                    </div>
+                </div>
+            </section>
+
+            <section>
+                <h2>Images</h2>
+
+                <div class="af-stack">
+                    <div class="af-field af-upload af-avatar-upload af-existing-upload" data-upload>
+                        <label for="{{ form.profile_image.id_for_label }}">Profile photo</label>
+
+                        <div class="af-cover-preview" data-image-preview>
+                            {% if profile.profile_image %}
+                                <img src="{{ profile.profile_image.url }}" alt="Current profile photo">
+                            {% else %}
+                                <span>No photo selected</span>
+                            {% endif %}
+                        </div>
+
+                        <div class="af-file-widget">{{ form.profile_image }}</div>
+                        {{ form.profile_image.errors }}
+                    </div>
+
+                    <div class="af-field af-upload af-existing-upload" data-upload>
+                        <label for="{{ form.cover_image.id_for_label }}">Cover image</label>
+
+                        <div class="af-cover-preview" data-image-preview>
+                            {% if profile.cover_image %}
+                                <img src="{{ profile.cover_image.url }}" alt="Current cover image">
+                            {% else %}
+                                <span>No cover selected</span>
+                            {% endif %}
+                        </div>
+
+                        <div class="af-file-widget">{{ form.cover_image }}</div>
+                        {{ form.cover_image.errors }}
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <div class="af-actions">
+            <a class="aa-button" href="{% url 'profile' %}">Cancel</a>
+            <button class="aa-button aa-primary" type="submit">Save changes</button>
+        </div>
+    </form>
 </main>
-{% endblock %} 
-
- 
+{% endblock %}

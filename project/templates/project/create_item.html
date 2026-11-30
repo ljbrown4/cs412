@@ -3,25 +3,51 @@
 # Description: this is the form for item creation -->
 {% extends 'project/base.html' %}
 
-{% block content%}
-<main class="container">
-    <br>
-    <div style="display: flex; justify-content: center;">
-        <div class="log-card" style="align-items: center; width: 100%; max-width: 900px;">
-            <h3 style="text-align: center;"> Create Item</h3>
-            <br>
-            <form class="login-form" action="{% url 'create_item' adventure.pk %}" method="POST" enctype="multipart/form-data"> <!--- this is for image upload-->  
-                {%csrf_token%}
-                
-                {{form.as_table}}
-                <input class="login-button" type="submit" value="Create Item">
-            </form>
-            <form action="{% url 'adventure' adventure.pk %}" style="width: 100px;" method='GET'>
-                <input class="login-button" id="cancel" type="submit" value="Cancel">
-            </form>
-        </div>
-    </div>
-</main>
-{% endblock %} 
+{% block content %}
+<main class="af-page af-small-page">
+    <a class="af-back" href="{% url 'adventure' adventure.pk %}">← Back to adventure</a>
+    <h1>Create packing item</h1>
 
- 
+    <p class="af-context">
+        Adventure: <a href="{% url 'adventure' adventure.pk %}">{{ adventure.title }}</a>
+    </p>
+
+    <form class="af-form" action="{% url 'create_item' adventure.pk %}" method="post">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+
+        {% for hidden in form.hidden_fields %}
+            {{ hidden }}
+            {{ hidden.errors }}
+        {% endfor %}
+
+        <div class="af-stack">
+            <div class="af-field">
+                <label for="{{ form.item.id_for_label }}">Item</label>
+                <input type="text" name="{{ form.item.html_name }}" id="{{ form.item.id_for_label }}"
+                    value="{{ form.item.value|default_if_none:'' }}"
+                    {% if form.item.field.required %}required{% endif %}>
+                {{ form.item.errors }}
+            </div>
+
+            <div class="af-field">
+                <label for="{{ form.item_type.id_for_label }}">Category</label>
+                {{ form.item_type }}
+                {{ form.item_type.errors }}
+            </div>
+
+            <div class="af-field">
+                <label for="{{ form.notes.id_for_label }}">Notes</label>
+                <textarea name="{{ form.notes.html_name }}" id="{{ form.notes.id_for_label }}"
+                    rows="3"{% if form.notes.field.required %} required{% endif %}>{{ form.notes.value|default_if_none:'' }}</textarea>
+                {{ form.notes.errors }}
+            </div>
+        </div>
+
+        <div class="af-actions">
+            <a class="aa-button" href="{% url 'adventure' adventure.pk %}">Cancel</a>
+            <button class="aa-button aa-primary" type="submit">Create item</button>
+        </div>
+    </form>
+</main>
+{% endblock %}

@@ -1,80 +1,82 @@
-<!-- # File: base.html
-# Author: Leigh Brown (ljbrown4@bu.edu), 4/16/2026 -->
-
 {% load static %}
 
-<html>
-    <head>
-        <title>Adventure Archive</title>
-        <link rel="stylesheet" href="{% static 'project-styles.css' %}">
-    </head>
-    <body>
-        <header class="header">
-            <div class="row-style-center">
-                <a href="{% url 'home' %}" style="display: flex; align-items: center; gap: 15px; text-decoration: none;">
-                    <img id="home" src="https://images.rawpixel.com/image_png_800/cHJpdmF0ZS9sci9pbWFnZXMvd2Vic2l0ZS8yMDIzLTA4L3JtNjYxLWVsZW1lbnQtcmMtMDE1LXAucG5n.png">
-                    <h4 class="header-link" style="color: black; margin: 0;">Adventure Archive</h4>
-                </a>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Adventure Archive</title>
 
-                {% if request.user.is_authenticated %}
-                <div style="display: flex; flex-direction: column;">
-                    <!-- added this so it doesn't automatically log out user in case it was pressed on accident -->
-                    <button class="toolbar-button" style="max-width: 70px; display: inline;" onclick="toggleContent()">Logout</button>
-                    <div id="hiddenInclude" style="display: none;">
-                        <form method="post" action="{% url 'logout' %}" style="margin: 0; display: inline; gap: 20px; justify-content: center;">
-                            {% csrf_token %}
-                            <p> Are you sure you want to log out? </p>
-                            <button class="toolbar-button" style="max-width: 70px;" type="submit">Logout</button>
-                        </form>
-                        <script>
-                            function toggleContent() {
-                                var x = document.getElementById("hiddenInclude");
-                                if (x.style.display === "none") {
-                                    x.style.display = "block";
-                                } else {
-                                    x.style.display = "none";
-                                }
-                                }
-                        </script>
-                    </div>
-                </div>
-                {% endif %}
-            </div> 
+    <link rel="stylesheet" href="{% static 'project-styles.css' %}">
+    <script src="{% static 'project/htmx.min.js' %}" defer></script>
+    <script src="{% static 'project/archive.js' %}" defer></script>
+    <script src="{% static 'project/forms.js' %}" defer></script>
+</head>
+
+<body>
+    {% include 'project/symbols.html' %}
+
+    <header class="aa-header">
+        <div class="aa-header-inner">
+            <a class="aa-brand" href="{% url 'home' %}">
+                {% include 'project/icon.html' with mode='flight' %}
+                <span>Adventure Archive</span>
+            </a>
 
             {% if request.user.is_authenticated %}
-                <nav class="header-nav">
-                    <a href="{% url 'destinations' %}" class="header-link">All destinations | </a>
-                    <a href="{% url 'journals' %}" class="header-link">All journals | </a>
-                    <a href="{% url 'information' %}" class="header-link">Information</a>
+                <nav class="aa-global-nav" aria-label="Main navigation">
+                    <a href="{% url 'destinations' %}">Destinations</a>
+                    <a href="{% url 'journals' %}">Journals</a>
+                    <a href="{% url 'information' %}">Information</a>
                 </nav>
             {% endif %}
 
-            <div class="row-style-center">
+            <div class="aa-account">
                 {% if request.user.is_authenticated %}
-
                     {% if profile %}
-                        <a href="{% url 'profile' %}" class="row-style-center profile-link">
+                        <a class="aa-profile-link" href="{% url 'profile' %}">
                             {% if pfp %}
-                                <img id="small" src="{{ pfp.url }}">
+                                <img src="{{ pfp.url }}" alt="">
                             {% endif %}
-                            <p><b>{{ profile.display_name }}</b></p>
+                            <span>{{ profile.display_name }}</span>
                         </a>
                     {% endif %}
+
+                    {% if search_icon %}
+                        <a class="aa-icon-button" href="{{ search_icon }}" aria-label="Search">
+                            {% include 'project/icon.html' with mode='search' %}
+                        </a>
+                    {% endif %}
+
+                    <div class="aa-logout-anchor">
+                        <button type="button" class="aa-button aa-primary"
+                            data-logout-trigger
+                            aria-expanded="false"
+                            aria-controls="logout-popover"
+                            hx-get="{% url 'logout_confirm' %}"
+                            hx-target="#logout-popover"
+                            hx-swap="innerHTML">
+                            Logout
+                        </button>
+
+                        <div id="logout-popover"></div>
+                    </div>
+                {% else %}
+                    {% block account_links %}
+                    {% endblock %}
                 {% endif %}
-                {% if search_icon %}
-                    <a href="{{ search_icon }}"><img id="home" src="https://cdn-icons-png.freepik.com/512/7828/7828884.png"></a>
-                {% endif %} 
 
                 {% if back_url %}
-                    <a href="{{ back_url }}">
-                        <img id="home" src="https://media.lordicon.com/icons/wired/outline/2753-arrow-big-left.svg">
-                    </a>
+                    <a class="aa-back" href="{{ back_url }}" aria-label="Go back">←</a>
                 {% endif %}
             </div>
-        </header>
-    
+        </div>
+    </header>
+
     {% block content %}
-    {% endblock %}    
-  
-    </body>
+    {% endblock %}
+
+    <div id="modal-root" aria-live="polite"></div>
+    <div id="aa-feedback" role="status"></div>
+</body>
 </html>

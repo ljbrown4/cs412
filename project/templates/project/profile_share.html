@@ -1,0 +1,49 @@
+{% extends 'project/base.html' %}
+{% load static %}
+
+{% block content %}
+<main class="af-page af-small-page">
+    <a class="af-back" href="{% url 'profile' %}">← Back to profile</a>
+    <h1>Share your profile</h1>
+
+    <section class="af-form social-share" data-share-url="{{ share_url }}">
+        <img class="social-qr"
+            src="{% url 'profile_qr' %}"
+            alt="QR code for your profile link"
+            width="220" height="220">
+
+        <p>Scan to open your profile and send a friend request.</p>
+
+        <div class="af-field">
+            <label for="profile-share-link">Your profile link</label>
+            <input id="profile-share-link" type="text" value="{{ share_url }}" readonly>
+        </div>
+
+        <div class="aa-actions">
+            <button class="aa-button" type="button" data-copy-profile>
+                Copy link
+            </button>
+
+            <button class="aa-button aa-primary" type="button" data-share-profile hidden>
+                Share
+            </button>
+
+            <a class="aa-button" href="mailto:?subject=Adventure%20Archive&amp;body={{ share_url|urlencode }}">
+                Email link
+            </a>
+
+            <a class="aa-button" href="sms:?body={{ share_url|urlencode }}">
+                Text link
+            </a>
+        </div>
+
+        <p class="af-help" data-share-status role="status"></p>
+    </section>
+
+    <p class="af-form-note">
+        Sharing this link does not give anyone access to your adventures.
+    </p>
+</main>
+
+<script src="{% static 'project/friends.js' %}" defer></script>
+{% endblock %}

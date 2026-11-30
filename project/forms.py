@@ -15,8 +15,8 @@ class CreateAdventureForm(forms.ModelForm):
         model = Adventure
         fields = ['title', 'start_date', 'end_date', 'budget', 'cover_image', 'isCompleted']
         widgets = { #looked up online how to get the calendar for this
-            'start_date': forms.DateInput(attrs={'type': 'date'}),
-            'end_date': forms.DateInput(attrs={'type': 'date'}),
+            'start_date': forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),
+            'end_date': forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),
         }
         labels = {
             'isCompleted': 'Adventure Completed',
@@ -41,8 +41,8 @@ class UpdateAdventureForm(forms.ModelForm):
         model = Adventure
         fields = ['title', 'start_date', 'end_date', 'budget', 'cover_image', 'isCompleted']
         widgets = {
-            'start_date': forms.DateInput(attrs={'type': 'date'}),
-            'end_date': forms.DateInput(attrs={'type': 'date'}),
+            'start_date': forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),
+            'end_date': forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),
         }
         labels = {
             'isCompleted': 'Adventure Completed',
@@ -75,9 +75,12 @@ class CreateProfileForm(forms.ModelForm):
     class Meta:
         model = Profile
         fields = ['display_name', 'bio_text', 'profile_image', 'cover_image']
+        widgets = {'display_name': forms.TextInput(), 'bio_text': forms.Textarea(attrs={'rows': 3})}
 
 
 #destination forms
+
+
 class CreateDestinationForm(forms.ModelForm):
     '''a form to add a destination to the database'''
 
@@ -85,9 +88,10 @@ class CreateDestinationForm(forms.ModelForm):
         '''assoc thsi form with destination model from the database'''
         model = Destination
         fields = ['location', 'arrival_date', 'departure_date', 'cover_image']
-        widgets = { #looked up online how to get the calendar for this
-            'arrival_date': forms.DateInput(attrs={'type': 'date'}),
-            'departure_date': forms.DateInput(attrs={'type': 'date'}),
+        widgets = {
+            'location': forms.TextInput(),
+            'arrival_date': forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),
+            'departure_date': forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),
         }
 
     def clean(self):
@@ -108,9 +112,10 @@ class UpdateDestinationForm(forms.ModelForm):
         '''assoc thsi form with destination model from the database'''
         model = Destination
         fields = ['location', 'arrival_date', 'departure_date', 'cover_image', 'isCompleted']
-        widgets = { #looked up online how to get the calendar for this
-            'arrival_date': forms.DateInput(attrs={'type': 'date'}),
-            'departure_date': forms.DateInput(attrs={'type': 'date'}),
+        widgets = {
+            'location': forms.TextInput(),
+            'arrival_date': forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),
+            'departure_date': forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),
         }
 
     def clean(self):
@@ -336,3 +341,14 @@ class UpdatePackingForm(forms.ModelForm):
         '''assoc thsi form with journalentry model from the database'''
         model = PackingItem
         fields = ['item_type', 'item', 'notes', 'isPacked']
+
+
+class AdventureInvitationForm(forms.Form):
+    """only accepted friends can receive an adventure invitation"""
+    friend = forms.ModelChoiceField(queryset=Profile.objects.none())
+    role = forms.ChoiceField(choices=AdventureMember.ROLE_CHOICES, initial='viewer')
+
+    def __init__(self, profile, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['friend'].queryset = profile.get_friends()
+        self.fields['friend'].label_from_instance = lambda item: f'{item.display_name or item.user.username} (@{item.user.username})'

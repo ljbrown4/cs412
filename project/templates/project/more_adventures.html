@@ -1,0 +1,23 @@
+{% if more_adventures %}
+    <section class="aa-more-adventures">
+        <div class="aa-heading">
+            <h2>More adventures</h2>
+            <a href="{% url 'home' %}">View all</a>
+        </div>
+
+        <div class="aa-more-grid">
+            {% for a in more_adventures %}
+                <a href="{% url 'adventure' a.pk %}">
+                    {% if a.cover_image %}
+                        <img src="{{ a.cover_image.url }}" alt="{{ a.title }}" loading="lazy">
+                    {% else %}
+                        <div class="aa-placeholder aa-more-placeholder"></div>
+                    {% endif %}
+
+                    <h3>{{ a.title }}</h3>
+                    <p>{{ a.start_date }} — {{ a.end_date }}</p>
+                </a>
+            {% endfor %}
+        </div>
+    </section>
+{% endif %}

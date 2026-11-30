@@ -1,23 +1,30 @@
-<!-- # File: search.html
-# Author: Leigh Brown (ljbrown4@bu.edu), 4/21/2026
-# Description: scriptlet code to display form for user to input search criteria -->
-
 {% extends 'project/base.html' %}
- 
+
 {% block content %}
-<main class="container" style="align-items: center;">
-    <br>
-    <h3 style="text-align: center;">Search</h3>
-     <div class="log-card" style="align-items: center; align-content: center; max-width: 800px;">
-        <form class="login-form" action="{% url 'search' %}" method="GET" > 
-            <div>
-                <label for="searchtext" style="text-align: center;"> Search your database: </label>
-                <textarea id = "searchtext" type="text" name="results"></textarea>
-                <br>
-                <button class="login-button" type="submit">Search</button>
-            </div>
-        </form>
-    </div>
-    
+<main class="archive-search-page archive-search-start">
+    <header class="archive-search-heading">
+        <p class="archive-search-eyebrow">Adventure Archive</p>
+        <h1>Search your archive</h1>
+        <p>Find content in your adventures and adventures shared with you.</p>
+    </header>
+
+    <form class="archive-search-form" action="{% url 'search' %}" method="get" role="search">
+        <label class="archive-search-sr-only" for="searchtext">Search your archive</label>
+
+        <div class="archive-search-input">
+            {% include 'project/icon.html' with mode='search' %}
+            <input type="search" id="searchtext" name="results"
+                value="{{ results|default:'' }}" placeholder="Search your adventures…" required>
+        </div>
+
+        <label class="archive-search-sr-only" for="search-scope">Search scope</label>
+        <select class="archive-search-scope" name="scope" id="search-scope">
+            <option value="all" {% if current_scope == 'all' %}selected{% endif %}>All accessible</option>
+            <option value="owned" {% if current_scope == 'owned' %}selected{% endif %}>Yours</option>
+            <option value="shared" {% if current_scope == 'shared' %}selected{% endif %}>Shared with you</option>
+        </select>
+
+        <button class="aa-button aa-primary" type="submit">Search</button>
+    </form>
 </main>
 {% endblock %}

@@ -1,61 +1,147 @@
-<!-- # File: create_profile.html
-# Author: Leigh Brown (ljbrown4@bu.edu), 2/24/2026
-# Description: scriptlet code to display form to an create a new profile -->
 {% extends 'project/base.html' %}
 
+{% block account_links %}
+    <a class="af-header-link" href="{% url 'project_login' %}">Log in</a>
+{% endblock %}
+
 {% block content %}
-<main class="login">
+<main class="af-page af-profile-page">
     {% if request.user.is_authenticated %}
-        <div class="white-card" style="padding: 20px; text-align: center;">
-            <p style="margin-bottom: 16px;">
-                <b>Looks like you’re already packed and ready ✈️</b><br>
-                You’re already logged in, so your adventures, memories, and future plans are waiting for you.
-                Head back to your dashboard to keep exploring.
-            </p>
-
-            <a class="login-button" href="{% url 'home' %}" style="display: inline-block; text-decoration: none;">
-                Browse your adventures
-            </a>
-        </div>
-    {% else %}
-        <section class="double">
-            <div class="double-left">
-                <div style="display: flex; flex-direction: column; max-width: 480px;">
-                    <h1 style="color: #35093e; margin-bottom: 16px;">Start your next adventure</h1>
-                    <p style="color: #35093e; margin-bottom: 16px; max-width: 420px;">
-                        Create an account to plan trips, organize destinations, track transportation and lodging,
-                        and save your favorite travel memories all in one place.
-                    </p>
-                </div>
-            </div>
-
-            <div class="double-right">
-                <div class="log-card">
-                    <h3 style="text-align: center; margin-bottom: 22px; font-size: 24px;">Create Profile</h3>
-
-                    <form class="login-form" action="{% url 'create_profile' %}" method="POST" enctype="multipart/form-data">
-                        {% csrf_token %}
-
-                        <h4 style="margin-bottom: 8px;">Create Login</h4>
-                        {{ user_form.as_p }}
-
-                        <br>
-
-                        <h4 style="margin-bottom: 8px;">Create Profile</h4>
-                        {{ form.as_p }}
-
-                        <input class="login-button" type="submit" value="Create Profile">
-                    </form>
-
-                    <section class="section-header" style="gap: 60px; text-align: center; margin-top: 18px;">
-                        <a href="{% url 'project_login' %}" style="color: black;">
-                            Already have an account?
-                            <span class="section-text"><i>Log in</i></span>
-                        </a>
-                    </section>
-                </div>
-            </div>
+        <section class="af-already">
+            <h1>You’re already logged in</h1>
+            <p>Your adventures, memories, and future plans are waiting for you.</p>
+            <a class="aa-button aa-primary" href="{% url 'home' %}">Browse your adventures</a>
         </section>
+    {% else %}
+        <h1>Create your profile</h1>
+        <p class="af-intro">Start your travel archive.</p>
+
+        <form class="af-form" action="{% url 'create_profile' %}" method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            {{ user_form.non_field_errors }}
+            {{ form.non_field_errors }}
+
+            {% for hidden in user_form.hidden_fields %}
+                {{ hidden }}
+                {{ hidden.errors }}
+            {% endfor %}
+
+            {% for hidden in form.hidden_fields %}
+                {{ hidden }}
+                {{ hidden.errors }}
+            {% endfor %}
+
+            <div class="af-profile-layout">
+                <!-- username, password, and password confirmation -->
+                <section>
+                    <h2>Account details</h2>
+
+                    <div class="af-stack">
+                        {% for field in user_form.visible_fields %}
+                            <div class="af-field">
+                                <label for="{{ field.id_for_label }}">
+                                    {{ field.label }}
+                                    {% if field.field.required %}
+                                        <span class="af-required" aria-hidden="true"> *</span>
+                                    {% endif %}
+                                </label>
+
+                                {% if field.field.widget.input_type == 'password' %}
+                                    <div class="af-password">
+                                        {{ field }}
+                                        <button type="button" data-password-toggle
+                                            aria-controls="{{ field.id_for_label }}" aria-pressed="false">
+                                            Show
+                                        </button>
+                                    </div>
+                                {% else %}
+                                    {{ field }}
+                                {% endif %}
+
+                                <div id="{{ field.id_for_label }}_messages" class="af-messages">
+                                    {% if field.help_text %}
+                                        <div class="af-help" id="{{ field.id_for_label }}_helptext">
+                                            {{ field.help_text|safe }}
+                                        </div>
+                                    {% endif %}
+                                    {{ field.errors }}
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </section>
+
+                <!-- display name, bio, and images -->
+                <section>
+                    <h2>Profile details</h2>
+
+                    <div class="af-stack">
+                        {% for field in form.visible_fields %}
+                            {% if field.name == 'profile_image' or field.name == 'cover_image' %}
+                                <div class="af-field af-upload{% if field.name == 'profile_image' %} af-avatar-upload{% endif %}" data-upload>
+                                    <label for="{{ field.id_for_label }}">
+                                        {{ field.label }}
+                                        {% if field.field.required %}
+                                            <span class="af-required" aria-hidden="true"> *</span>
+                                        {% endif %}
+                                    </label>
+
+                                    <div class="af-cover-preview" data-image-preview>
+                                        <span>
+                                            {% if field.name == 'profile_image' %}
+                                                No photo selected
+                                            {% else %}
+                                                No cover selected
+                                            {% endif %}
+                                        </span>
+                                    </div>
+
+                                    {{ field }}
+
+                                    <div id="{{ field.id_for_label }}_messages" class="af-messages">
+                                        {% if field.help_text %}
+                                            <div class="af-help" id="{{ field.id_for_label }}_helptext">
+                                                {{ field.help_text|safe }}
+                                            </div>
+                                        {% endif %}
+                                        {{ field.errors }}
+                                    </div>
+                                </div>
+                            {% else %}
+                                <div class="af-field">
+                                    <label for="{{ field.id_for_label }}">
+                                        {{ field.label }}
+                                        {% if field.field.required %}
+                                            <span class="af-required" aria-hidden="true"> *</span>
+                                        {% endif %}
+                                    </label>
+
+                                    {{ field }}
+
+                                    <div id="{{ field.id_for_label }}_messages" class="af-messages">
+                                        {% if field.help_text %}
+                                            <div class="af-help" id="{{ field.id_for_label }}_helptext">
+                                                {{ field.help_text|safe }}
+                                            </div>
+                                        {% endif %}
+                                        {{ field.errors }}
+                                    </div>
+                                </div>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                </section>
+            </div>
+
+            <div class="af-actions">
+                <a class="aa-button" href="{% url 'project_login' %}">Cancel</a>
+                <button class="aa-button aa-primary" type="submit">Create profile</button>
+            </div>
+        </form>
+
+        <p class="af-auth-footer">
+            Already have an account? <a href="{% url 'project_login' %}">Log in</a>
+        </p>
     {% endif %}
 </main>
 {% endblock %}

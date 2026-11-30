@@ -3,25 +3,46 @@
 # Description: this is the form for journal creation -->
 {% extends 'project/base.html' %}
 
-{% block content%}
-<main class="container">
-    <br>
-    <div style="display: flex; justify-content: center;">
-        <div class="log-card" style="align-items: center; width: 100%; max-width: 900px;">
-            <h3 style="text-align: center;"> Create Journal</h3>
-            <br>
-            <form class="login-form" action="{% url 'create_journal' destination.pk %}" method="POST" enctype="multipart/form-data"> <!--- this is for image upload-->  
-                {%csrf_token%}
-                
-                {{form.as_table}}
-                <input class="login-button" type="submit" value="Create Journal">
-            </form>
-            <form action="{% url 'destination' destination.pk %}" style="width: 100px;" method='GET'>
-                <input class="login-button" id="cancel" type="submit" value="Cancel">
-            </form>
-        </div>
-    </div>
-</main>
-{% endblock %} 
+{% block content %}
+<main class="af-page">
+    <a class="af-back" href="{% url 'destination' destination.pk %}">← Back to destination</a>
+    <h1>Create journal entry</h1>
 
- 
+    <p class="af-context">
+        Destination: <a href="{% url 'destination' destination.pk %}">{{ destination.location }}</a>
+    </p>
+
+    <form class="af-form" action="{% url 'create_journal' destination.pk %}" method="post">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+
+        {% for hidden in form.hidden_fields %}
+            {{ hidden }}
+            {{ hidden.errors }}
+        {% endfor %}
+
+        <div class="af-stack">
+            <div class="af-field">
+                <label for="{{ form.title.id_for_label }}">Title</label>
+                {{ form.title }}
+                {{ form.title.errors }}
+            </div>
+
+            <div class="af-field">
+                <label for="{{ form.text.id_for_label }}">Entry</label>
+                <textarea class="af-entry-input" name="{{ form.text.html_name }}"
+                    id="{{ form.text.id_for_label }}" rows="10"
+                    {% if form.text.field.required %}required{% endif %}>{{ form.text.value|default_if_none:'' }}</textarea>
+                {{ form.text.errors }}
+            </div>
+        </div>
+
+        <p class="af-form-note">You can add photos and videos after saving your entry.</p>
+
+        <div class="af-actions">
+            <a class="aa-button" href="{% url 'destination' destination.pk %}">Cancel</a>
+            <button class="aa-button aa-primary" type="submit">Create entry</button>
+        </div>
+    </form>
+</main>
+{% endblock %}

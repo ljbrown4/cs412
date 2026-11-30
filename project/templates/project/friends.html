@@ -1,0 +1,101 @@
+{% extends 'project/base.html' %}
+
+{% block content %}
+<main class="af-page">
+    <h1>Friends</h1>
+
+    <div class="aa-actions social-nav">
+        <a class="aa-button" href="{% url 'profile_share' %}">Share your profile</a>
+        <a class="aa-button" href="{% url 'adventure_invitations' %}">Adventure invitations</a>
+    </div>
+
+    <!-- incoming friend requests -->
+    <section class="af-form social-section">
+        <h2>Friend requests</h2>
+
+        {% for connection in incoming %}
+            <div class="social-row">
+                <p>
+                    {{ connection.from_profile.display_name|default:connection.from_profile.user.username }}
+                </p>
+
+                <form action="{% url 'friends' %}" method="post" class="aa-actions">
+                    {% csrf_token %}
+                    <input type="hidden" name="request_id" value="{{ connection.pk }}">
+
+                    <button class="aa-button aa-primary" name="action" value="accept" type="submit">
+                        Accept
+                    </button>
+
+                    <button class="aa-button" name="action" value="decline" type="submit">
+                        Decline
+                    </button>
+                </form>
+            </div>
+        {% empty %}
+            <p class="af-form-note">No incoming requests.</p>
+        {% endfor %}
+    </section>
+
+    <!-- sent friend requests -->
+    <section class="af-form social-section">
+        <h2>Sent requests</h2>
+
+        {% for connection in outgoing %}
+            <div class="social-row">
+                <p>
+                    {{ connection.to_profile.display_name|default:connection.to_profile.user.username }}
+                </p>
+
+                <form action="{% url 'friends' %}" method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="request_id" value="{{ connection.pk }}">
+
+                    <button class="aa-button" name="action" value="cancel" type="submit">
+                        Cancel request
+                    </button>
+                </form>
+            </div>
+        {% empty %}
+            <p class="af-form-note">No pending sent requests.</p>
+        {% endfor %}
+    </section>
+
+    <!-- accepted friends -->
+    <section class="af-form social-section">
+        <h2>Your friends</h2>
+
+        {% for connection in friendships %}
+            <div class="social-row">
+                <p>
+                    {% if connection.from_profile_id == profile.pk %}
+                        <a href="{% url 'other_profile' connection.to_profile_id %}">
+                            {{ connection.to_profile.display_name|default:connection.to_profile.user.username }}
+                        </a>
+                    {% else %}
+                        <a href="{% url 'other_profile' connection.from_profile_id %}">
+                            {{ connection.from_profile.display_name|default:connection.from_profile.user.username }}
+                        </a>
+                    {% endif %}
+                </p>
+
+                <form action="{% url 'friends' %}" method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="request_id" value="{{ connection.pk }}">
+
+                    <button class="aa-button" name="action" value="remove" type="submit">
+                        Remove friend
+                    </button>
+                </form>
+            </div>
+        {% empty %}
+            <p class="af-form-note">Share your profile link to start connecting.</p>
+        {% endfor %}
+
+        <p class="af-form-note">
+            Removing a friend does not remove existing adventure memberships.
+            The adventure owner manages that access separately.
+        </p>
+    </section>
+</main>
+{% endblock %}

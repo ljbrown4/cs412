@@ -1,0 +1,26 @@
+<!-- select the icon based on the type passed into this template -->
+<svg class="aa-icon" aria-hidden="true" focusable="false">
+    {% if mode == 'flight' %}
+        <use href="#aa-plane"></use>
+    {% elif mode == 'train' %}
+        <use href="#aa-train"></use>
+    {% elif mode == 'bus' %}
+        <use href="#aa-bus"></use>
+    {% elif mode == 'taxi' or mode == 'uber' or mode == 'car' %}
+        <use href="#aa-car"></use>
+    {% elif mode == 'ferry' %}
+        <use href="#aa-ferry"></use>
+    {% elif mode == 'lodging' %}
+        <use href="#aa-bed"></use>
+    {% elif mode == 'activity' %}
+        <use href="#aa-activity"></use>
+    {% elif mode == 'journal' %}
+        <use href="#aa-book"></use>
+    {% elif mode == 'delete' %}
+        <use href="#aa-trash"></use>
+    {% elif mode == 'search' %}
+        <use href="#aa-search"></use>
+    {% else %}
+        <use href="#aa-route"></use>
+    {% endif %}
+</svg>

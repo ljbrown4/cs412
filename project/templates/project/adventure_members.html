@@ -1,0 +1,121 @@
+{% extends 'project/base.html' %}
+
+{% block content %}
+<main class="af-page">
+    <a class="af-back" href="{% url 'adventure' adventure.pk %}">← Back to adventure</a>
+    <h1>Adventure members</h1>
+    <p class="af-context">{{ adventure.title }}</p>
+
+    <!-- invite an accepted friend -->
+    <section class="af-form social-section">
+        <h2>Invite a friend</h2>
+
+        <p class="af-form-note">
+            Choose an accepted friend.
+            They receive access only after accepting your invitation.
+        </p>
+
+        <form action="{% url 'adventure_members' adventure.pk %}" method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="invite">
+
+            {{ form.non_field_errors }}
+
+            <div class="af-two-fields">
+                <div class="af-field">
+                    <label for="{{ form.friend.id_for_label }}">Friend</label>
+                    {{ form.friend }}
+                    {{ form.friend.errors }}
+                </div>
+
+                <div class="af-field">
+                    <label for="{{ form.role.id_for_label }}">Access</label>
+                    {{ form.role }}
+                    {{ form.role.errors }}
+                </div>
+            </div>
+
+            <div class="af-actions">
+                <a class="aa-button" href="{% url 'friends' %}">Friends</a>
+                <button class="aa-button aa-primary" type="submit">Send invitation</button>
+            </div>
+        </form>
+    </section>
+
+    <!-- invitations waiting for a response -->
+    <section class="af-form social-section">
+        <h2>Pending invitations</h2>
+
+        {% for invitation in pending_invitations %}
+            <div class="social-row">
+                <p>
+                    {{ invitation.to_profile.user.username }}
+                    · {{ invitation.get_role_display }}
+                </p>
+
+                <form action="{% url 'adventure_members' adventure.pk %}" method="post"
+                    onsubmit="return confirm('Cancel this invitation? They will no longer be able to accept it.');">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="cancel_invitation">
+                    <input type="hidden" name="invitation_id" value="{{ invitation.pk }}">
+
+                    <button class="aa-button" type="submit">Cancel invitation</button>
+                </form>
+            </div>
+        {% empty %}
+            <p class="af-form-note">No pending invitations.</p>
+        {% endfor %}
+    </section>
+
+    <!-- members who already have access -->
+    <section class="af-form social-section">
+        <h2>Current members</h2>
+        <p><strong>{{ adventure.profile.user.username }}</strong> · Owner</p>
+
+        <p class="af-form-note">
+            Viewers can read. Editors can add and edit.
+            Only the owner can delete content or manage members.
+        </p>
+
+        {% for member in members %}
+            <div class="social-row">
+                <p>{{ member.profile.user.username }}</p>
+
+                <form action="{% url 'adventure_members' adventure.pk %}" method="post" class="aa-actions">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="update">
+                    <input type="hidden" name="member_id" value="{{ member.pk }}">
+
+                    <div class="af-field">
+                        <label for="role-{{ member.pk }}">Access</label>
+
+                        <select id="role-{{ member.pk }}" name="role">
+                            <option value="viewer" {% if member.role == 'viewer' %}selected{% endif %}>
+                                Viewer
+                            </option>
+                            <option value="editor" {% if member.role == 'editor' %}selected{% endif %}>
+                                Editor
+                            </option>
+                        </select>
+                    </div>
+
+                    <button class="aa-button" type="submit">Save role</button>
+                </form>
+
+                <form action="{% url 'adventure_members' adventure.pk %}" method="post"
+                    onsubmit="return confirm('Remove this member? They will lose access to this adventure.');">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="remove">
+                    <input type="hidden" name="member_id" value="{{ member.pk }}">
+
+                    <button class="aa-button aa-danger" type="submit">
+                        Remove member
+                    </button>
+                </form>
+            </div>
+        {% empty %}
+            <p class="af-form-note">No other members yet.</p>
+        {% endfor %}
+    </section>
+</main>
+{% endblock %}

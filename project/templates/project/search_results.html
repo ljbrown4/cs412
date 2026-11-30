@@ -1,237 +1,248 @@
-<!-- # File: search_results.html
-# Author: Leigh Brown (ljbrown4@bu.edu), 4/21/2026
-# Description: scriptlet code to display results from search-->
-
 {% extends 'project/base.html' %}
 
 {% block content %}
-<main class="container">
-    <br>
-    <div class="section-header">
-        <h3 class="section-title">Search Results for "{{results}}"</h3>
-    </div>
+<main class="archive-search-page">
+    <header class="archive-search-heading">
+        <p class="archive-search-eyebrow">Your archive</p>
+        <h1>Search results</h1>
+
+        <p>
+            Results for “{{ results }}” ·
+            {% if current_scope == 'owned' %}
+                Your adventures
+            {% elif current_scope == 'shared' %}
+                Shared with you
+            {% else %}
+                All accessible adventures
+            {% endif %}
+        </p>
+    </header>
+
+    <form class="archive-search-form" action="{% url 'search' %}" method="get" role="search">
+        <label class="archive-search-sr-only" for="searchtext">Search your archive</label>
+
+        <div class="archive-search-input">
+            {% include 'project/icon.html' with mode='search' %}
+            <input type="search" id="searchtext" name="results"
+                value="{{ results|default:'' }}" placeholder="Search your adventures…" required>
+        </div>
+
+        <label class="archive-search-sr-only" for="search-scope">Search scope</label>
+        <select class="archive-search-scope" name="scope" id="search-scope">
+            <option value="all" {% if current_scope == 'all' %}selected{% endif %}>All accessible</option>
+            <option value="owned" {% if current_scope == 'owned' %}selected{% endif %}>Yours</option>
+            <option value="shared" {% if current_scope == 'shared' %}selected{% endif %}>Shared with you</option>
+        </select>
+
+        <button class="aa-button aa-primary" type="submit">Search</button>
+    </form>
+
+    <nav class="archive-search-categories" aria-label="Result categories">
+        <a href="#search-adventures">Adventures <span>{{ adventures|length }}</span></a>
+        <a href="#search-destinations">Destinations <span>{{ destinations|length }}</span></a>
+        <a href="#search-activities">Activities <span>{{ activities|length }}</span></a>
+        <a href="#search-lodgings">Accommodations <span>{{ lodgings|length }}</span></a>
+        <a href="#search-transportation">Transportation <span>{{ transportations|length }}</span></a>
+        <a href="#search-journals">Journals <span>{{ journals|length }}</span></a>
+    </nav>
 
     <!-- adventures -->
-    <section>
-        <div class="section-header">
-            <h3 style="text-align: center; margin-bottom: 15px;">Adventures</h3>
-        </div>
+    <section class="archive-results-section" id="search-adventures">
+        <header class="archive-results-heading">
+            <h2>Adventures</h2>
+            <span>{{ adventures|length }} found</span>
+        </header>
 
-        {% if adventures %}
-        <div class="list-wrapper">
-            {% for a in adventures %}
-            <a href="{% url 'adventure' a.pk %}" class="list-row">
+        {% for a in adventures %}
+            <a class="archive-result" href="{% url 'adventure' a.pk %}">
+                {% if a.cover_image %}
+                    <img class="archive-result-image" src="{{ a.cover_image.url }}" alt="" loading="lazy">
+                {% else %}
+                    <span class="archive-result-image archive-result-placeholder">Adventures</span>
+                {% endif %}
 
-                <div>
-                    {% if a.cover_image %}
-                    <img class="list-image" src="{{a.cover_image.url}}">
+                <div class="archive-result-copy">
+                    <h3>{{ a.title }}</h3>
+                    <p>{{ a.start_date }} — {{ a.end_date }}</p>
+                    <p>Budget: ${{ a.budget|floatformat:2 }}</p>
+
+                    {% if a.profile_id != profile.pk %}
+                        <p>
+                            Owned by {{ a.profile.display_name|default:a.profile.user.username }}
+                            · <span class="aa-member-role">{{ a.member_role|title }}</span>
+                        </p>
                     {% endif %}
                 </div>
 
-                <div class="list-main">
-                    <h4 class="list-title">{{a.title}}</h4>
-
-                    {% if a.start_date or a.end_date %}
-                    <p class="list-text">{{a.start_date}} - {{a.end_date}}</p>
-                    {% endif %}
-
-                    {% if a.budget %}
-                    <p class="list-text">Budget: ${{a.budget}}</p>
-                    {% endif %}
-                </div>
-
-                <div>
-                    {% if a.date_created %}
-                    <p class="card-text">created: {{a.date_created}}</p>
-                    {% endif %}
-                </div>
-
+                <span class="archive-result-arrow" aria-hidden="true">→</span>
             </a>
-            {% endfor %}
-        </div>
-        {% else %}
-        <div class="empty">
-            <h4>No matching adventures.</h4>
-        </div>
-        {% endif %}
+        {% empty %}
+            <p class="archive-results-empty">No matching adventures.</p>
+        {% endfor %}
     </section>
 
     <!-- destinations -->
-    <section>
-        <div class="section-header">
-            <h3 style="text-align: center; margin-bottom: 15px;">Destinations</h3>
-        </div>
+    <section class="archive-results-section" id="search-destinations">
+        <header class="archive-results-heading">
+            <h2>Destinations</h2>
+            <span>{{ destinations|length }} found</span>
+        </header>
 
-        {% if destinations %}
-        <div class="list-wrapper">
-            {% for d in destinations %}
-            <a href="{% url 'destination' d.pk %}" class="list-row">
+        {% for d in destinations %}
+            <a class="archive-result" href="{% url 'destination' d.pk %}">
+                {% if d.cover_image %}
+                    <img class="archive-result-image" src="{{ d.cover_image.url }}" alt="" loading="lazy">
+                {% else %}
+                    <span class="archive-result-image archive-result-placeholder">Destinations</span>
+                {% endif %}
 
-                <div>
-                    {% if d.cover_image %}
-                    <img class="list-image" src="{{d.cover_image.url}}">
+                <div class="archive-result-copy">
+                    <h3>{{ d.location }}</h3>
+                    <p>{{ d.adventure.title }}</p>
+                    <p>{{ d.arrival_date }} — {{ d.departure_date }}</p>
+
+                    {% if d.adventure.profile_id != profile.pk %}
+                        <p>
+                            Owned by {{ d.adventure.profile.display_name|default:d.adventure.profile.user.username }}
+                            · <span class="aa-member-role">{{ d.member_role|title }}</span>
+                        </p>
                     {% endif %}
                 </div>
 
-
-                <div class="list-main">
-                    <h4 class="list-title">{{d.location}}</h4>
-
-                    {% if d.adventure %}
-                    <p class="list-text">
-                        Adventure:
-                        <span class="card-text">{{d.adventure.title}}</span>
-                    </p>
-                    {% endif %}
-
-                    {% if d.arrival_date or d.departure_date %}
-                    <p class="list-text">{{d.arrival_date}} - {{d.departure_date}}</p>
-                    {% endif %}
-                </div>
-
+                <span class="archive-result-arrow" aria-hidden="true">→</span>
             </a>
-            {% endfor %}
-        </div>
-        {% else %}
-        <div class="empty">
-            <h4>No matching destinations.</h4>
-        </div>
-        {% endif %}
+        {% empty %}
+            <p class="archive-results-empty">No matching destinations.</p>
+        {% endfor %}
     </section>
 
     <!-- activities -->
-    <section>
-        <div class="section-header">
-            <h3 style="text-align: center; margin-bottom: 15px;">Activities</h3>
-        </div>
+    <section class="archive-results-section" id="search-activities">
+        <header class="archive-results-heading">
+            <h2>Activities</h2>
+            <span>{{ activities|length }} found</span>
+        </header>
 
-        {% if activities %}
-        <div class="list-wrapper">
-            {% for act in activities %}
-            <a href="{% url 'activity' act.pk %}" class="transp-list-row">
-
-                <div class="list-main">
-                    <h4 class="list-title">{{act.location}}</h4>
-
-                    {% if act.destination %}
-                    <p class="list-text">Destination: {{act.destination.location}}</p>
-                    {% endif %}
+        {% for act in activities %}
+            <a class="archive-result" href="{% url 'activity' act.pk %}">
+                <div class="archive-result-copy">
+                    <h3>{{ act.location }}</h3>
+                    <p>{{ act.destination.location }} · {{ act.start_datetime|date:"M j, Y, g:i a" }}</p>
 
                     {% if act.notes %}
-                    <p class="list-text">{{act.notes}}</p>
+                        <p class="archive-result-excerpt">{{ act.notes|truncatechars:150 }}</p>
+                    {% endif %}
+
+                    {% if act.destination.adventure.profile_id != profile.pk %}
+                        <p>
+                            Owned by {{ act.destination.adventure.profile.display_name|default:act.destination.adventure.profile.user.username }}
+                            · <span class="aa-member-role">{{ act.member_role|title }}</span>
+                        </p>
                     {% endif %}
                 </div>
 
+                <span class="archive-result-arrow" aria-hidden="true">→</span>
             </a>
-            {% endfor %}
-        </div>
-        {% else %}
-        <div class="empty">
-            <h4>No matching activities.</h4>
-        </div>
-        {% endif %}
+        {% empty %}
+            <p class="archive-results-empty">No matching activities.</p>
+        {% endfor %}
     </section>
 
-    <!-- lodgings -->
-    <section>
-        <div class="section-header">
-            <h3 style="text-align: center; margin-bottom: 15px;">Lodgings</h3>
-        </div>
+    <!-- accommodations -->
+    <section class="archive-results-section" id="search-lodgings">
+        <header class="archive-results-heading">
+            <h2>Accommodations</h2>
+            <span>{{ lodgings|length }} found</span>
+        </header>
 
-        {% if lodgings %}
-        <div class="list-wrapper">
-            {% for l in lodgings %}
-            <a href="{% url 'lodging' l.pk %}" class="transp-list-row">
-
-                <div class="list-main">
-                    <h4 class="list-title">{{l.location}}</h4>
-
-                    {% if l.destination %}
-                    <p class="list-text">Destination: {{l.destination.location}}</p>
-                    {% endif %}
+        {% for l in lodgings %}
+            <a class="archive-result" href="{% url 'lodging' l.pk %}">
+                <div class="archive-result-copy">
+                    <h3>{{ l.location }}</h3>
+                    <p>{{ l.destination.location }} · {{ l.start_datetime|date:"M j, Y" }} — {{ l.end_datetime|date:"M j, Y" }}</p>
 
                     {% if l.notes %}
-                    <p class="list-text">{{l.notes}}</p>
+                        <p class="archive-result-excerpt">{{ l.notes|truncatechars:150 }}</p>
+                    {% endif %}
+
+                    {% if l.destination.adventure.profile_id != profile.pk %}
+                        <p>
+                            Owned by {{ l.destination.adventure.profile.display_name|default:l.destination.adventure.profile.user.username }}
+                            · <span class="aa-member-role">{{ l.member_role|title }}</span>
+                        </p>
                     {% endif %}
                 </div>
 
+                <span class="archive-result-arrow" aria-hidden="true">→</span>
             </a>
-            {% endfor %}
-        </div>
-        {% else %}
-        <div class="empty">
-            <h4>No matching lodgings.</h4>
-        </div>
-        {% endif %}
+        {% empty %}
+            <p class="archive-results-empty">No matching accommodations.</p>
+        {% endfor %}
     </section>
 
     <!-- transportation -->
-    <section>
-        <div class="section-header">
-            <h3 style="text-align: center; margin-bottom: 15px;">Transportation</h3>
-        </div>
+    <section class="archive-results-section" id="search-transportation">
+        <header class="archive-results-heading">
+            <h2>Transportation</h2>
+            <span>{{ transportations|length }} found</span>
+        </header>
 
-        {% if transportations %}
-        <div class="list-wrapper">
-            {% for t in transportations %}
-            <a href="{% url 'transportation' t.pk %}" class="transp-list-row">
-
-                <div class="list-main">
-                    <h4 class="list-title">{{t.location}} → {{t.final_location}}</h4>
-
-                    {% if t.destination %}
-                    <p class="list-text">Destination: {{t.destination.location}}</p>
-                    {% endif %}
+        {% for t in transportations %}
+            <a class="archive-result" href="{% url 'transportation' t.pk %}">
+                <div class="archive-result-copy">
+                    <span class="archive-result-type">{{ t.get_travel_type_display }}</span>
+                    <h3>{{ t.location }} → {{ t.final_location }}</h3>
+                    <p>{{ t.destination.location }} · {{ t.start_datetime|date:"M j, Y, g:i a" }}</p>
 
                     {% if t.notes %}
-                    <p class="list-text">{{t.notes}}</p>
+                        <p class="archive-result-excerpt">{{ t.notes|truncatechars:150 }}</p>
+                    {% endif %}
+
+                    {% if t.destination.adventure.profile_id != profile.pk %}
+                        <p>
+                            Owned by {{ t.destination.adventure.profile.display_name|default:t.destination.adventure.profile.user.username }}
+                            · <span class="aa-member-role">{{ t.member_role|title }}</span>
+                        </p>
                     {% endif %}
                 </div>
 
+                <span class="archive-result-arrow" aria-hidden="true">→</span>
             </a>
-            {% endfor %}
-        </div>
-        {% else %}
-        <div class="empty">
-            <h4>No matching transportation.</h4>
-        </div>
-        {% endif %}
+        {% empty %}
+            <p class="archive-results-empty">No matching transportation.</p>
+        {% endfor %}
     </section>
 
     <!-- journals -->
-    <section>
-        <div class="section-header">
-            <h3 style="text-align: center; margin-bottom: 15px;">Journal Entries</h3>
-        </div>
+    <section class="archive-results-section" id="search-journals">
+        <header class="archive-results-heading">
+            <h2>Journal entries</h2>
+            <span>{{ journals|length }} found</span>
+        </header>
 
-        {% if journals %}
-        <div class="list-wrapper">
-            {% for j in journals %}
-            <a href="{% url 'journal' j.pk %}" class="transp-list-row">
+        {% for j in journals %}
+            <a class="archive-result" href="{% url 'journal' j.pk %}">
+                <div class="archive-result-copy">
+                    <h3>{{ j.title }}</h3>
+                    <p>{{ j.destination.location }} · {{ j.timestamp|date:"M j, Y" }}</p>
 
-                <div class="list-main">
-                    <h4 class="list-title">{{j.title}}</h4>
+                    {% if j.text %}
+                        <p class="archive-result-excerpt">{{ j.text|truncatechars:150 }}</p>
+                    {% endif %}
 
-                    {% if j.destination %}
-                    <p class="list-text">Destination: {{j.destination.location}}</p>
+                    {% if j.destination.adventure.profile_id != profile.pk %}
+                        <p>
+                            Owned by {{ j.destination.adventure.profile.display_name|default:j.destination.adventure.profile.user.username }}
+                            · <span class="aa-member-role">{{ j.member_role|title }}</span>
+                        </p>
                     {% endif %}
                 </div>
 
-                <div>
-                    {% if j.timestamp %}
-                    <p class="card-text">{{j.timestamp}}</p>
-                    {% endif %}
-                </div>
-
+                <span class="archive-result-arrow" aria-hidden="true">→</span>
             </a>
-            {% endfor %}
-        </div>
-        {% else %}
-        <div class="empty">
-            <h4>No matching journal entries.</h4>
-        </div>
-        {% endif %}
+        {% empty %}
+            <p class="archive-results-empty">No matching journal entries.</p>
+        {% endfor %}
     </section>
-
 </main>
 {% endblock %}

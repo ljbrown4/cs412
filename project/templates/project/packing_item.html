@@ -1,87 +1,82 @@
 <!-- # File: packing_item.html
 # Author: Leigh Brown (ljbrown4@bu.edu), 4/15/2026
-# Description: this is the a page for a specific packing item for an adventure-->
+# Description: page for a specific packing item for an adventure -->
 {% extends 'project/base.html' %}
 
 {% block content %}
-    {% if item.adventure.cover_image %}
-        <img class="banner" src="{{ item.adventure.cover_image.url }}">
-    {% endif %}
-    <br>
-    <main class="wide-container">
+<main class="af-page af-small-page">
+    <a class="af-back" href="{% url 'adventure' item.adventure.pk %}">← Back to adventure</a>
 
-        <!-- page title -->
-        <section class="profile-card {% if not cover %}profile-card-no-cover{% endif %}" style="justify-content: space-between;">
-            <div style="display: flex; flex-direction: column; gap: 10px;">
-                <h2>Item Information</h2>
+    <header class="packing-heading">
+        <div>
+            <p class="packing-eyebrow">Packing item</p>
+            <h1>{{ item.item }}</h1>
 
-                <div class="row-style-center">
-                    <span class="badge travel-badge">{{ item.item_type|title }}</span>
-                    <span class="badge parent-badge">{{ item.adventure.title }}</span>
-                    {% if item.isPacked %}
-                        <span class="badge completed-badge">Packed</span>
-                    {% else %}
-                        <span class="badge progress-badge">Unpacked</span>
-                    {% endif %}
-                </div>
-            </div>
-        </section>
+            <div class="packing-badges">
+                <span class="aa-status">{{ item.get_item_type_display }}</span>
 
-        <div class="double-info">
-
-            <!-- left main info -->
-            <section class="white-card transport-main">
-                <h3 style="margin-bottom: 18px;">Item Information</h3>
-
-                <div class="transport-info-block">
-                    <h4>Item </h4>
-                    <p>{{item.item }}</p>
-                </div>
-
-                <div class="transport-info-block">
-                    <h4>Item Category </h4>
-                    <p>{{ item.item_type }}</p>
-                </div>
-
-                <div class="transport-info-block">
-                    <h4>Packing Status </h4>
-                    {% if item.isPacked %}
-                       <p> Packed</p>
-                    {% else %}
-                        <p>Unpacked</p>
-                    {% endif %}
-                </div>
-
-
-                {% if item.notes %}
-                    <p><b>Notes:</b></p>
-                    <div class="notes-box">
-                        <p>{{ item.notes }}</p>
-                    </div>
+                {% if item.isPacked %}
+                    <span class="aa-status aa-completed">Packed</span>
                 {% else %}
-                    <p>No notes added.</p>
+                    <span class="aa-status">Unpacked</span>
                 {% endif %}
-            </section>
-
-            <!-- right sidebar -->
-            <div class="info-side">
-
-                <section class="white-card info-side-card">
-                    <h3 style="margin-bottom: 14px;">Adventure Information</h3>
-                    <p><b>Title:</b> {{ item.adventure.title }}</p>
-                    <br>
-                    <a class="toolbar-button" href="{% url 'adventure' item.adventure.pk %}">View adventure</a>
-                </section>
-
-                <section class="white-card info-side-card">
-                    <h3 style="margin-bottom: 14px;">Actions</h3>
-                    <div style="display: flex; flex-direction: column; gap: 10px;">
-                        <a class="toolbar-button" href="{% url 'update_item' item.pk %}"> Edit Packing Item </a>
-                        <a class="toolbar-button" href="{% url 'delete_item' item.pk %}">  Delete Packing Item </a>
-                    </div>
-                </section>
-
             </div>
         </div>
-    </main>
+    </header>
+
+    <p class="af-context packing-adventure">
+        Adventure:
+        <a href="{% url 'adventure' item.adventure.pk %}">{{ item.adventure.title }}</a>
+    </p>
+
+    {% if can_edit or can_delete %}
+        <div class="packing-actions">
+            {% if can_edit %}
+                <a class="aa-button" href="{% url 'update_item' item.pk %}">
+                    Edit item
+                </a>
+            {% endif %}
+
+            {% if can_delete %}
+                <a class="aa-button aa-danger"
+                    href="{% url 'delete_item' item.pk %}"
+                    hx-get="{% url 'delete_item' item.pk %}"
+                    hx-target="#modal-root"
+                    hx-swap="innerHTML">
+                    {% include 'project/icon.html' with mode='trash' %}
+                    Delete item
+                </a>
+            {% endif %}
+        </div>
+    {% endif %}
+
+    <section class="packing-details" aria-label="Packing item information">
+        <dl class="packing-facts">
+            <div>
+                <dt>Item</dt>
+                <dd>{{ item.item }}</dd>
+            </div>
+
+            <div>
+                <dt>Category</dt>
+                <dd>{{ item.get_item_type_display }}</dd>
+            </div>
+
+            <div>
+                <dt>Status</dt>
+                <dd>{% if item.isPacked %}Packed{% else %}Unpacked{% endif %}</dd>
+            </div>
+        </dl>
+
+        <div class="packing-notes">
+            <h2>Notes</h2>
+
+            {% if item.notes %}
+                <div>{{ item.notes|linebreaksbr }}</div>
+            {% else %}
+                <p>No notes added.</p>
+            {% endif %}
+        </div>
+    </section>
+</main>
 {% endblock %}

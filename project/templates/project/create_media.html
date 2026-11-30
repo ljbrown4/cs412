@@ -3,25 +3,50 @@
 # Description: this is the form for media creation -->
 {% extends 'project/base.html' %}
 
-{% block content%}
-<main class="container">
-    <br>
-    <div style="display: flex; justify-content: center;">
-        <div class="log-card" style="align-items: center; width: 100%; max-width: 700px;">
-            <h3 style="text-align: center;"> Create Media</h3>
-            <br>
-            <form class="login-form" action="{% url 'create_media' journal.pk %}" method="POST" enctype="multipart/form-data"> <!--- this is for image upload-->  
-                {%csrf_token%}
-                
-                {{form.as_table}}
-                <input class="login-button" type="submit" value="Create Media">
-            </form>
-            <form action="{% url 'journal' journal.pk %}" style="width: 100px;" method='GET'>
-                <input class="login-button" id="cancel" type="submit" value="Cancel">
-            </form>
-        </div>
-    </div>
-</main>
-{% endblock %} 
+{% block content %}
+<main class="af-page af-small-page">
+    <a class="af-back" href="{% url 'journal' journal.pk %}">← Back to journal</a>
+    <h1>Add media</h1>
 
- 
+    <p class="af-context">
+        Journal: <a href="{% url 'journal' journal.pk %}">{{ journal.title }}</a>
+    </p>
+
+    <form class="af-form" action="{% url 'create_media' journal.pk %}" method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+
+        {% for hidden in form.hidden_fields %}
+            {{ hidden }}
+            {{ hidden.errors }}
+        {% endfor %}
+
+        <div class="af-stack">
+            <div class="af-field af-upload af-media-upload" data-upload>
+                <label for="{{ form.media.id_for_label }}">Image or video</label>
+
+                <div class="af-cover-preview" data-image-preview>
+                    <span>Choose an image or video below</span>
+                </div>
+
+                {{ form.media }}
+
+                <p class="af-help">Supported formats: JPG, JPEG, PNG, MP4, MOV, and AVI.</p>
+                {{ form.media.errors }}
+            </div>
+
+            <div class="af-field">
+                <label for="{{ form.caption.id_for_label }}">Caption</label>
+                <textarea name="{{ form.caption.html_name }}" id="{{ form.caption.id_for_label }}"
+                    rows="3"{% if form.caption.field.required %} required{% endif %}>{{ form.caption.value|default_if_none:'' }}</textarea>
+                {{ form.caption.errors }}
+            </div>
+        </div>
+
+        <div class="af-actions">
+            <a class="aa-button" href="{% url 'journal' journal.pk %}">Cancel</a>
+            <button class="aa-button aa-primary" type="submit">Add media</button>
+        </div>
+    </form>
+</main>
+{% endblock %}

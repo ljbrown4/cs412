@@ -1,0 +1,15 @@
+<div class="aa-modal-backdrop" data-modal-backdrop>
+    <section
+        class="aa-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="aa-delete-title"
+        tabindex="-1"
+    >
+        <button class="aa-modal-close" type="button" data-close-modal aria-label="Close confirmation">
+            ×
+        </button>
+
+        {% include 'project/delete_content.html' with is_modal=True %}
+    </section>
+</div>

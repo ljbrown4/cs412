@@ -1,151 +1,343 @@
 <!-- # File: destination.html
 # Author: Leigh Brown (ljbrown4@bu.edu), 4/15/2026
-# Description: this is the a specific destination's dashboard page-->
+# Description: a specific destination's dashboard page -->
 {% extends 'project/base.html' %}
 
 {% block content %}
     {% if cover %}
-        <img class="banner" src="{{ cover.url }}" alt="Profile cover image">
+        <img class="aa-banner" src="{{ cover.url }}" alt="{{ destination.location }}">
     {% endif %}
-    <br>
-    <br> 
-    <main class="wide-container">
-        <section class="profile-card {% if not cover %}profile-card-no-cover{% endif %}" style="justify-content: space-between;">
-            <div class="destination-title">
-                <h2>{{ destination.location }} Dashboard</h2>
-                <p class="section-text">{{ destination.arrival_date }} — {{ destination.departure_date }} </p>
-                <div>
-                    <a class="toolbar-button" style="width: 200px; text-decoration: none; background-color: rgb(56, 48, 58); color: whitesmoke" href="{% url 'update_destination' destination.pk %}">update destination</a>
-                    <a class="toolbar-button" style="width: 200px; text-decoration: none; background-color: rgb(56, 48, 58); color: whitesmoke" href="{% url 'delete_destination' destination.pk %}">delete destination</a>
-                </div>
+
+    <main class="aa-page">
+        <header class="aa-page-heading">
+            <div>
+                <h1>{{ destination.location }}</h1>
+                <p>{{ destination.arrival_date }} — {{ destination.departure_date }}</p>
             </div>
-        </section>
 
-        <div class="triple2">
-
-            <!-- transportation -->
-            <section>
-                <section class="section-header">
-                    <h3 class="section-title">Transportation</h3>
-                    <a class="section-text" href="{% url 'transportations' destination.pk%}"> all </a>
-                    <a class="toolbar-button" href="{% url 'create_transportation' destination.pk %}">+ New transportation</a>
-                </section>
-
-                <br>
-
-                {% if transportations %}
-                    <section class="list-wrapper">
-                        {% for t in transportations %}
-                            <a class="transp-list-row" href="{% url 'transportation' t.pk %}">
-                                <div class="list-main">
-                                    <span class="badge travel-badge">{{ t.travel_type|title }}</span>
-
-                                    <div class="transport-meta">
-                                        <p><b>starting location:</b> {{ t.location }}</p>
-                                        <p><b>final location:</b> {{ t.final_location }}</p>
-                                    </div>
-
-                                    <p>Travel times: {{ t.start_datetime }} — {{ t.end_datetime }}</p>
-                                    <p>Price: ${{ t.price|floatformat:2 }}</p>
-                                </div>
+            <div class="aa-destination-actions">
+                {% if can_edit or can_delete %}
+                    <div class="aa-actions">
+                        {% if can_edit %}
+                            <a class="aa-button" href="{% url 'update_destination' destination.pk %}">
+                                Edit destination
                             </a>
-                        {% endfor %}
-                    </section>
-                {% else %}
-                    <section class="empty">
-                        <h4>No transportations found</h4>
-                    </section>
+                        {% endif %}
+
+                        {% if can_delete %}
+                            {% include 'project/delete_link.html' with route='delete_destination' pk=destination.pk label='destination' %}
+                        {% endif %}
+                    </div>
+                    <br>
                 {% endif %}
-            </section>
 
-            <!-- activities -->
-            <section>
-                <section class="section-header">
-                    <h3 class="section-title">Activities</h3>
-                    <a class="section-text" href="{% url 'activities' destination.pk%}"> all </a>
-                    <a class="toolbar-button" href="{% url 'create_activity' destination.pk %}"> + New Activity </a>
-                </section>
+                <a class="aa-more-link" href="{% url 'adventure' adventure.pk %}">
+                    ← Back to {{ adventure.title }}
+                </a>
+            </div>
+        </header>
 
-                <br>
+        <div class="aa-workspace">
+            <nav class="aa-section-nav" aria-label="Page sections">
+                {% for tab, label in tabs %}
+                    <a class="{% if tab == active_tab %}is-active{% endif %}"
+                        href="?tab={{ tab }}"
+                        {% if tab == active_tab %}aria-current="page"{% endif %}>
+                        {{ label }}
+                    </a>
+                {% endfor %}
+            </nav>
 
-                {% if activities %}
-                    <section class="list-wrapper">
-                        {% for a in activities %}
-                            <a class="transp-list-row" href="{% url 'activity' a.pk %}">
-                                <div class="list-main">
-                                    <h4 class="list-title">{{ a.location }}</h4>
-                                    <p> <b>planned from:</b> {{ a.start_datetime }} - {{ a.end_datetime }}</p>
-                                    <p>Price: ${{ a.price|floatformat:2 }}</p>
+            <div class="aa-tab-content">
+                {% if active_tab == 'overview' %}
+                    <div class="aa-stop-overview">
+                        <section class="aa-stop-main">
+                            <div class="aa-heading">
+                                <div>
+                                    <h2>Your time in {{ destination.location }}</h2>
+                                    <p class="aa-stop-description">
+                                        Your plans, stays, and moments from this destination.
+                                    </p>
                                 </div>
+
+                                <span class="aa-status {% if destination.isCompleted %}aa-completed{% endif %}">
+                                    {% if destination.isCompleted %}
+                                        Completed
+                                    {% else %}
+                                        In progress / planned
+                                    {% endif %}
+                                </span>
+                            </div>
+
+                            <!-- compact accommodation information -->
+                            {% for l in lodgings|slice:':1' %}
+                                <a class="aa-stay-strip" href="{% url 'lodging' l.pk %}">
+                                    {% include 'project/icon.html' with mode='lodging' %}
+
+                                    <span>
+                                        <small>Where you're staying</small>
+                                        <strong>{{ l.location }}</strong>
+                                    </span>
+
+                                    <span class="aa-stay-dates">
+                                        {{ l.start_datetime|date:'M j' }} — {{ l.end_datetime|date:'M j' }}
+                                    </span>
+
+                                    <span aria-hidden="true">→</span>
+                                </a>
+                            {% empty %}
+                                {% if can_edit %}
+                                    <a class="aa-text-action" href="{% url 'create_lodging' destination.pk %}">
+                                        + Add somewhere to stay
+                                    </a>
+                                {% endif %}
+                            {% endfor %}
+
+                            <!-- open itinerary preview -->
+                            <section class="aa-stop-agenda">
+                                <div class="aa-heading">
+                                    <h3>A look at your plans</h3>
+                                    <a class="aa-text-action" href="?tab=itinerary">Full itinerary →</a>
+                                </div>
+
+                                {% for day in days|slice:':3' %}
+                                    <section class="aa-stop-day">
+                                        <div class="aa-stop-day-heading">
+                                            <strong>{{ day.date|date:'l' }}</strong>
+                                            <span>{{ day.date|date:'M j' }}</span>
+                                        </div>
+
+                                        {% for event in day.events|slice:':3' %}
+                                            {% with i=event.item %}
+                                                {% if event.item_type == 'Transportation' %}
+                                                    {% url 'transportation' i.pk as item_url %}
+                                                {% elif event.item_type == 'Activity' %}
+                                                    {% url 'activity' i.pk as item_url %}
+                                                {% else %}
+                                                    {% url 'lodging' i.pk as item_url %}
+                                                {% endif %}
+
+                                                <a class="aa-stop-plan" href="{{ item_url }}">
+                                                    <span class="aa-stop-plan-time">
+                                                        {% if i.start_datetime.date < day.date %}
+                                                            Ongoing
+                                                        {% else %}
+                                                            {{ i.start_datetime|time:'g:i a' }}
+                                                        {% endif %}
+                                                    </span>
+
+                                                    <span class="aa-stop-plan-icon">
+                                                        {% if event.item_type == 'Transportation' %}
+                                                            {% include 'project/icon.html' with mode=i.travel_type %}
+                                                        {% elif event.item_type == 'Activity' %}
+                                                            {% include 'project/icon.html' with mode='activity' %}
+                                                        {% else %}
+                                                            {% include 'project/icon.html' with mode='lodging' %}
+                                                        {% endif %}
+                                                    </span>
+
+                                                    <span class="aa-stop-plan-copy">
+                                                        <strong>
+                                                            {{ i.location }}
+                                                            {% if event.item_type == 'Transportation' %}
+                                                                → {{ i.final_location }}
+                                                            {% endif %}
+                                                        </strong>
+
+                                                        <small>
+                                                            {% if event.item_type == 'Transportation' %}
+                                                                {{ i.get_travel_type_display }}
+                                                            {% elif event.item_type == 'Activity' %}
+                                                                Activity
+                                                            {% else %}
+                                                                Accommodation
+                                                            {% endif %}
+                                                        </small>
+                                                    </span>
+
+                                                    <span class="aa-row-arrow" aria-hidden="true">→</span>
+                                                </a>
+                                            {% endwith %}
+                                        {% empty %}
+                                            <p class="aa-stop-free">Nothing planned yet—room to explore.</p>
+                                        {% endfor %}
+                                    </section>
+                                {% empty %}
+                                    <p class="aa-empty">No itinerary dates available.</p>
+                                {% endfor %}
+                            </section>
+
+                            <!-- journal preview -->
+                            <section class="aa-journal-preview">
+                                <div class="aa-heading">
+                                    <h3>From your journal</h3>
+                                    <a class="aa-text-action" href="?tab=journal">All entries →</a>
+                                </div>
+
+                                {% for j in entries|slice:':1' %}
+                                    <a class="aa-journal-excerpt" href="{% url 'journal' j.pk %}">
+                                        <span class="aa-journal-date">{{ j.timestamp|date:'F j, Y' }}</span>
+                                        <h4>{{ j.title }}</h4>
+                                        <p>{{ j.text|truncatewords:40 }}</p>
+                                        <span class="aa-text-action">Read entry →</span>
+                                    </a>
+                                {% empty %}
+                                    <p class="aa-muted">No journal entries added yet.</p>
+
+                                    {% if can_edit %}
+                                        <a class="aa-text-action" href="{% url 'create_journal' destination.pk %}">
+                                            + Write an entry
+                                        </a>
+                                    {% endif %}
+                                {% endfor %}
+                            </section>
+                        </section>
+
+                        <!-- quick summary -->
+                        <aside class="aa-summary aa-stop-summary">
+                            <h2>Quick summary</h2>
+
+                            <p class="aa-summary-dates">
+                                {{ destination.arrival_date }} — {{ destination.departure_date }}
+                            </p>
+
+                            <a class="aa-summary-item" href="?tab=transportation">
+                                <span>
+                                    {% include 'project/icon.html' with mode='flight' %}
+                                    Transportation
+                                </span>
+                                <strong>{{ transportations|length }}</strong>
                             </a>
-                        {% endfor %}
-                    </section>
-                {% else %}
-                    <section class="empty">
-                        <h4>No activities found</h4>
-                    </section>
+
+                            <a class="aa-summary-item" href="?tab=accommodations">
+                                <span>
+                                    {% include 'project/icon.html' with mode='lodging' %}
+                                    Accommodations
+                                </span>
+                                <strong>{{ lodgings|length }}</strong>
+                            </a>
+
+                            <a class="aa-summary-item" href="?tab=activities">
+                                <span>
+                                    {% include 'project/icon.html' with mode='activity' %}
+                                    Activities
+                                </span>
+                                <strong>{{ activities|length }}</strong>
+                            </a>
+
+                            <a class="aa-summary-item" href="?tab=journal">
+                                <span>
+                                    {% include 'project/icon.html' with mode='journal' %}
+                                    Journal entries
+                                </span>
+                                <strong>{{ entries|length }}</strong>
+                            </a>
+
+                            <a class="aa-summary-item" href="?tab=photos">
+                                <span>Photos &amp; videos</span>
+                                <strong>{{ destination_media|length }}</strong>
+                            </a>
+                        </aside>
+                    </div>
+
+                {% elif active_tab == 'itinerary' %}
+                    <h2 class="aa-section-heading">Itinerary</h2>
+
+                    <div class="aa-itinerary-scroll">
+                        {% include 'project/timeline.html' %}
+                    </div>
+
+                {% elif active_tab == 'transportation' %}
+                    <div class="aa-heading">
+                        <h2>Transportation</h2>
+
+                        {% if can_edit %}
+                            <a class="aa-button" href="{% url 'create_transportation' destination.pk %}">
+                                + Add transportation
+                            </a>
+                        {% endif %}
+                    </div>
+
+                    {% include 'project/item_rows.html' with items=transportations kind='transportation' detail_route='transportation' edit_route='update_transportation' delete_route='delete_transportation' %}
+
+                {% elif active_tab == 'accommodations' %}
+                    <div class="aa-heading">
+                        <h2>Accommodations</h2>
+
+                        {% if can_edit %}
+                            <a class="aa-button" href="{% url 'create_lodging' destination.pk %}">
+                                + Add accommodation
+                            </a>
+                        {% endif %}
+                    </div>
+
+                    {% include 'project/item_rows.html' with items=lodgings kind='lodging' detail_route='lodging' edit_route='update_lodging' delete_route='delete_lodging' %}
+
+                {% elif active_tab == 'activities' %}
+                    <div class="aa-heading">
+                        <h2>Activities</h2>
+
+                        {% if can_edit %}
+                            <a class="aa-button" href="{% url 'create_activity' destination.pk %}">
+                                + Add activity
+                            </a>
+                        {% endif %}
+                    </div>
+
+                    {% include 'project/item_rows.html' with items=activities kind='activity' detail_route='activity' edit_route='update_activity' delete_route='delete_activity' %}
+
+                {% elif active_tab == 'journal' %}
+                    <div class="aa-heading">
+                        <h2>Journal</h2>
+
+                        {% if can_edit %}
+                            <a class="aa-button" href="{% url 'create_journal' destination.pk %}">
+                                + New entry
+                            </a>
+                        {% endif %}
+                    </div>
+
+                    {% include 'project/item_rows.html' with items=entries kind='journal' detail_route='journal' edit_route='update_journal' delete_route='delete_journal' %}
+
+                {% elif active_tab == 'photos' %}
+                    <div class="aa-heading">
+                        <h2>Photos &amp; videos</h2>
+
+                        {% if can_edit %}
+                            <a href="?tab=journal">Add media through a journal entry →</a>
+                        {% endif %}
+                    </div>
+
+                    {% with media=destination_media %}
+                        <div class="aa-media-grid">
+                            {% for m in media %}
+                                <article>
+                                    {% if m.get_media_type == 'image' %}
+                                        <a href="{% url 'media' m.pk %}">
+                                            <img src="{{ m.media.url }}"
+                                                alt="{{ m.caption|default:'Journal photo' }}"
+                                                loading="lazy">
+                                        </a>
+                                    {% elif m.get_media_type == 'video' %}
+                                        <video controls preload="metadata">
+                                            <source src="{{ m.media.url }}">
+                                        </video>
+
+                                        <a class="aa-more-link" href="{% url 'media' m.pk %}">
+                                            View media details
+                                        </a>
+                                    {% endif %}
+
+                                    {% if m.caption %}
+                                        <p>{{ m.caption }}</p>
+                                    {% endif %}
+                                </article>
+                            {% empty %}
+                                <p class="aa-empty">No media added yet.</p>
+                            {% endfor %}
+                        </div>
+                    {% endwith %}
                 {% endif %}
-            </section>
-
-            <!-- entries + lodgings -->
-            <div style="display: flex; flex-direction: column; gap: 28px;">
-
-                <section>
-                    <section class="section-header">
-                        <h3 class="section-title">Entries</h3>
-                        <a class="section-text" href="{% url 'destination_journals' destination.pk%}"> all </a>
-                        <a class="toolbar-button" href="{% url 'create_journal' destination.pk %}"> + New Entry</a>
-                    </section>
-
-                    <br>
-
-                    {% if entries %}
-                        <section class="list-wrapper small-list-wrapper">
-                            {% for j in entries %}
-                                <a class="transp-list-row" href="{% url 'journal' j.pk %}">
-                                    <div class="list-main">
-                                        <h4 class="list-title">{{ j.title }}</h4>
-                                        <p class="list-text">created at: {{ j.timestamp }}</p>
-                                    </div>
-                                </a>
-                            {% endfor %}
-                        </section>
-                    {% else %}
-                        <section class="empty">
-                            <h4>No entries found</h4>
-                        </section>
-                    {% endif %}
-                </section>
-
-                <section>
-                    <section class="section-header">
-                        <h3 class="section-title">Lodgings</h3>
-                        <a class="section-text" href="{% url 'lodgings' destination.pk%}"> all </a>
-                        <a class="toolbar-button" href="{% url 'create_lodging' destination.pk %}"> + New Lodging </a>
-                    </section>
-
-                    <br>
-
-                    {% if lodgings %}
-                        <section class="list-wrapper">
-                            {% for l in lodgings %}
-                                <a class="transp-list-row" href="{% url 'lodging' l.pk %}">
-                                    <div class="list-main">
-                                        <h4 class="list-title">{{ l.location }}</h4>
-                                        <p><b>staying from:</b></p>
-                                        <p>{{ l.start_datetime }} - {{ l.end_datetime }}</p>
-                                        <p>Price: ${{ l.price|floatformat:2 }}</p>
-                                    </div>
-                                </a>
-                            {% endfor %}
-                        </section>
-                    {% else %}
-                        <section class="empty">
-                            <h4>No lodgings found</h4>
-                        </section>
-                    {% endif %}
-                </section>
-
             </div>
         </div>
     </main>

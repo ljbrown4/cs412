@@ -1,0 +1,59 @@
+{% extends 'project/base.html' %}
+
+{% block content %}
+<main class="af-page af-small-page">
+    <h1>Connect on Adventure Archive</h1>
+
+    <section class="af-form social-connect">
+        {% if shared_profile.profile_image %}
+            <img class="social-avatar" src="{{ shared_profile.profile_image.url }}" alt="Profile photo">
+        {% endif %}
+
+        <h2>{{ shared_profile.display_name|default:shared_profile.user.username }}</h2>
+
+        {% if shared_profile.bio_text %}
+            <p>{{ shared_profile.bio_text|linebreaksbr }}</p>
+        {% endif %}
+
+        {% if shared_profile.pk == profile.pk %}
+            <p class="af-form-note">This is your own profile link.</p>
+
+        {% elif connection.status == 'accepted' %}
+            <p class="af-form-note">You’re already friends.</p>
+
+        {% elif connection.status == 'pending' %}
+            {% if connection.from_profile_id == profile.pk %}
+                <p class="af-form-note">Friend request sent.</p>
+            {% else %}
+                <p class="af-form-note">This person has sent you a friend request.</p>
+
+                <form action="{% url 'friends' %}" method="post" class="aa-actions">
+                    {% csrf_token %}
+                    <input type="hidden" name="request_id" value="{{ connection.pk }}">
+
+                    <button class="aa-button aa-primary" name="action" value="accept" type="submit">
+                        Accept
+                    </button>
+
+                    <button class="aa-button" name="action" value="decline" type="submit">
+                        Decline
+                    </button>
+                </form>
+            {% endif %}
+
+        {% else %}
+            <form method="post">
+                {% csrf_token %}
+
+                <button class="aa-button aa-primary" type="submit">
+                    Add friend
+                </button>
+            </form>
+        {% endif %}
+
+        <a class="af-back" href="{% url 'friends' %}">
+            View friends and requests →
+        </a>
+    </section>
+</main>
+{% endblock %}

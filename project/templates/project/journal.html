@@ -1,94 +1,131 @@
-<!-- # File: journal.html
-# Author: Leigh Brown (ljbrown4@bu.edu), 4/15/2026
-# Description: this is the a page for a specific journal during a destination-->
 {% extends 'project/base.html' %}
 
 {% block content %}
-    {% if journal.destination.cover_image %}
-        <img class="banner" src="{{ journal.destination.cover_image.url }}">
+<main class="journal-page">
+    {% if journal.last_edited_by %}
+        <p class="edit-credit">
+            Last edited by
+            {{ journal.last_edited_by.display_name|default:journal.last_edited_by.user.username }}
+            · {{ journal.last_edited_at|date:"M j, Y, g:i a" }}
+        </p>
     {% endif %}
-    <br>
-    <main class="wide-container">
 
-        <!-- page title -->
-        <section class="profile-card {% if not cover %}profile-card-no-cover{% endif %}" style="justify-content: space-between;">
-            <div style="display: flex; flex-direction: column; gap: 10px;">
-                <h2>{{journal.title}}</h2>
+    <div class="journal-location">
+        <a href="{% url 'destination' journal.destination.pk %}">
+            ← {{ journal.destination.location }}
+        </a>
 
-                <div class="row-style-center">
-                    <span class="badge parent-badge">{{ journal.destination.location }}</span>
-                </div>
+        <a href="{% url 'adventure' adventure.pk %}">
+            {{ adventure.title }} →
+        </a>
+    </div>
+
+    <header class="journal-header">
+        <div>
+            <span class="journal-label">
+                {% include 'project/icon.html' with mode='journal' %}
+                Journal entry
+            </span>
+
+            <h1>{{ journal.title }}</h1>
+            <p class="journal-date">{{ journal.timestamp|date:"F j, Y" }}</p>
+        </div>
+
+        {% if can_edit or can_delete %}
+            <div class="journal-actions">
+                {% if can_edit %}
+                    <a class="aa-button" href="{% url 'update_journal' journal.pk %}">
+                        Edit journal
+                    </a>
+                {% endif %}
+
+                {% if can_delete %}
+                    <a class="aa-button aa-danger"
+                        href="{% url 'delete_journal' journal.pk %}"
+                        hx-get="{% url 'delete_journal' journal.pk %}"
+                        hx-target="#modal-root"
+                        hx-swap="innerHTML">
+                        {% include 'project/icon.html' with mode='delete' %}
+                        Delete journal
+                    </a>
+                {% endif %}
+            </div>
+        {% endif %}
+    </header>
+
+    <!-- only the journal text is inside this white box -->
+    <article class="journal-entry">
+        {{ journal.text|default:"No entry text added yet."|linebreaks }}
+    </article>
+
+    <!-- media is separate from the entry box -->
+    <section class="journal-media-section">
+        <div class="journal-media-heading">
+            <div>
+                <h2>Photos &amp; videos</h2>
+                <p>Click a photo or video to open it.</p>
+            </div>
+
+            {% if can_edit %}
+                <a class="aa-button" href="{% url 'create_media' journal.pk %}">
+                    + Add media
+                </a>
+            {% endif %}
+        </div>
+
+        <div class="journal-gallery">
+            {% for m in journal.get_all_media %}
+                <figure class="journal-media-item">
+                    <a class="journal-media-preview"
+                        href="{% url 'media' m.pk %}"
+                        aria-label="Open {{ m.caption|default:'journal media' }}">
+
+                        {% if m.get_media_type == 'image' %}
+                            <img src="{{ m.media.url }}"
+                                alt="{{ m.caption|default:'Journal photo' }}"
+                                loading="lazy">
+
+                        {% elif m.get_media_type == 'video' %}
+                            <video muted playsinline preload="metadata" aria-hidden="true">
+                                <source src="{{ m.media.url }}">
+                            </video>
+
+                            <span class="journal-video-label">▶ View video</span>
+                        {% else %}
+                            <span class="journal-file-label">View media →</span>
+                        {% endif %}
+                    </a>
+
+                    {% if m.caption %}
+                        <figcaption>{{ m.caption }}</figcaption>
+                    {% endif %}
+                </figure>
+            {% empty %}
+                <p class="journal-empty">No photos or videos added yet.</p>
+            {% endfor %}
+        </div>
+    </section>
+
+    {% if more_adventures %}
+        <section class="journal-more">
+            <div class="journal-media-heading">
+                <h2>More adventures</h2>
+                <a href="{% url 'home' %}">View all →</a>
+            </div>
+
+            <div class="journal-more-grid">
+                {% for a in more_adventures %}
+                    <a href="{% url 'adventure' a.pk %}">
+                        {% if a.cover_image %}
+                            <img src="{{ a.cover_image.url }}" alt="{{ a.title }}" loading="lazy">
+                        {% endif %}
+
+                        <h3>{{ a.title }}</h3>
+                        <p>{{ a.start_date }} — {{ a.end_date }}</p>
+                    </a>
+                {% endfor %}
             </div>
         </section>
-
-        <div class="double-info">
-
-            <!-- left main info -->
-             <div>
-                <section class="white-card transport-main">
-                    <section class="section-header">
-                        <h3 class="section-title">Journal Entry</h3>
-                    </section>
-                        {% if journal.text %}
-                        <br>
-                        <p>{{ journal.text }}</p>
-                         
-                        {% else %}
-                            <p>No notes added.</p>
-                        {% endif %}
-                </section>
-                <br>
-                <section class="white-card transport-main">
-                    <section class="section-header">
-                        <h3 class="section-title">Media</h3>
-                        <a class="toolbar-button" href="{% url 'create_media' journal.pk %}">+ Add media</a>
-                    </section>
-                    <br>
-                    {% if journal.get_all_media %}
-                        <div class="media-grid">
-                            {% for m in journal.get_all_media %}
-                                <div class="media-card">
-                                    <a href="{% url 'media' m.pk%}">
-                                    {% if m.get_media_type == 'image' %}
-                                        <img class="journal-media" src="{{ m.media.url }}">
-                                    {% elif m.get_media_type == 'video' %}
-                                        <video class="journal-media" controls>
-                                            <source src="{{ m.media.url }}">
-                                        </video>
-                                    {% endif %}
-                                    </a>
-                                    {% if m.caption %}
-                                        <p class="media-caption">{{ m.caption }}</p>
-                                    {% endif %}
-                                </div>
-                            {% endfor %}
-                        </div>
-                    {% else %}
-                        <section class="empty">
-                            <h4>No media added yet</h4>
-                        </section>
-                    {% endif %}
-                </section>
-            </div>
-            <!-- right sidebar -->
-            <div class="info-side">
-
-                <section class="white-card info-side-card">
-                    <h3 style="margin-bottom: 14px;">Destination Information</h3>
-                    <p><b>Location:</b> {{ journal.destination.location }}</p>
-                    <br>
-                    <a class="toolbar-button" href="{% url 'destination' journal.destination.pk %}">View destination</a>
-                </section>
-
-                <section class="white-card info-side-card">
-                    <h3 style="margin-bottom: 14px;">Actions</h3>
-                    <div style="display: flex; flex-direction: column; gap: 10px;">
-                        <a class="toolbar-button" href="{% url 'update_journal' journal.pk %}">Edit journal</a>
-                        <a class="toolbar-button" href="{% url 'delete_journal' journal.pk %}"> Delete journal</a>
-                    </div>
-                </section>
-
-            </div>
-        </div>
-    </main>
+    {% endif %}
+</main>
 {% endblock %}

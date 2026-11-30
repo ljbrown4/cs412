@@ -3,7 +3,9 @@
 # Description: create models and their attributes 
 
 from django.db import models
-from django.urls import reverse 
+import uuid
+from django.urls import reverse
+from django.db.models import Q 
 from django.contrib.auth.models import User #for authentication
 from django.core.validators import FileExtensionValidator #googled this
 # Create your models here.
@@ -30,6 +32,19 @@ class Profile(models.Model):
         '''return all adventures created by this profile'''
         adventures = Adventure.objects.filter(profile=self).order_by('date_created')
         return adventures
+
+    def get_accessible_adventures(self):
+        """get adventures owned by or shared with this profile"""
+        return Adventure.objects.filter(Q(profile=self) | Q(members__profile=self, members__role__in=['editor', 'viewer'])).distinct().order_by('-date_created')
+
+
+    def get_friends(self):
+        """profiles with an accepted friend request in either direction"""
+        requests = FriendRequest.objects.filter(status='accepted')
+        sent = requests.filter(from_profile=self).values('to_profile_id')
+        received = requests.filter(to_profile=self).values('from_profile_id')
+        return Profile.objects.filter(Q(pk__in=sent) | Q(pk__in=received)).exclude(pk=self.pk).select_related('user').distinct().order_by('display_name', 'user__username')
+
 
 class Adventure (models.Model):
     ''' a class that encapsulates data for a user's trip'''
@@ -78,6 +93,36 @@ class Adventure (models.Model):
         '''get all packing list items''' 
         packing_list = PackingItem.objects.filter(adventure=self).order_by('-timestamp')
         return packing_list
+
+    def get_role(self, profile):
+        """owners are kept in adventure.profile, not duplicated as members"""
+        if self.profile_id == profile.pk: return 'owner'
+        return self.members.filter(profile=profile, role__in=['editor', 'viewer']).values_list('role', flat=True).first()
+
+    def can_view(self, profile):
+        return self.get_role(profile) in ['owner', 'editor', 'viewer']
+
+    def can_edit(self, profile):
+        return self.get_role(profile) in ['owner', 'editor']
+
+    def can_manage_members(self, profile):
+        return self.profile_id == profile.pk
+
+
+class AdventureMember(models.Model):
+    """a profile with access to someone else's adventure"""
+    ROLE_CHOICES = [('viewer', 'Viewer'), ('editor', 'Editor')]
+    adventure = models.ForeignKey(Adventure, on_delete=models.CASCADE, related_name='members')
+    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name='adventure_memberships')
+    role = models.CharField(max_length=10, choices=ROLE_CHOICES, default='viewer')
+    added_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['adventure', 'profile'], name='unique_adventure_member')]
+
+    def __str__(self):
+        return f'{self.profile.user.username} - {self.adventure.title} ({self.role})'
+
 
 class Destination (models.Model):
     '''class that encapsulates data for the destinations a user goes to during their trip'''
@@ -131,14 +176,21 @@ class Destination (models.Model):
         '''get all items for this destination's itinerary'''
         items = []
 
-        items.extend(self.get_transportation())
-        items.extend(self.get_activities())
-        items.extend(self.get_lodging())
+        items.extend(self.get_all_transportation())
+        items.extend(self.get_all_activities())
+        items.extend(self.get_all_lodging())
 
         return sorted(items, key=lambda x: x.start_datetime)
     
+    def get_all_itinerary_items(self):
+        """Return the full destination itinerary, without preview limits."""
+        return self.get_itinerary_items()
+
 class JournalEntry (models.Model):
     '''class that encapsulates data for a journal entry associated with a destination'''
+
+    last_edited_by = models.ForeignKey(Profile, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    last_edited_at = models.DateTimeField(auto_now=True, null=True, blank=True)
     title = models.CharField(max_length=100)
     timestamp = models.DateField(auto_now_add=True)
     text = models.TextField()
@@ -159,6 +211,9 @@ class JournalEntry (models.Model):
 
 class Media (models.Model):
     ''' class for media uploads associated with a journal entry'''
+
+    last_edited_by = models.ForeignKey(Profile, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    last_edited_at = models.DateTimeField(auto_now=True, null=True, blank=True)
     media = models.FileField(
         upload_to='project/media/', #have it in a sep folder for organization
         validators=[FileExtensionValidator(allowed_extensions=['mp4', 'avi', 'mov', 'jpg', 'png', 'jpeg'])]
@@ -184,6 +239,9 @@ class Media (models.Model):
 
 class ItineraryItem (models.Model):
     ''' super class for types of itinerary items'''
+
+    last_edited_by = models.ForeignKey(Profile, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    last_edited_at = models.DateTimeField(auto_now=True, null=True, blank=True)
 
     #type = models.CharField(max_length=14) #types are transportation, activity, lodging
     location = models.TextField()
@@ -256,3 +314,42 @@ class PackingItem(models.Model):
     def __str__(self):
         '''return string rep of this destination'''
         return f'{self.item} for {self.adventure.title}'
+
+
+class ProfileShareLink(models.Model):
+    """one permanent random sharing token per profile"""
+    profile = models.OneToOneField(Profile, on_delete=models.CASCADE, related_name='share_link')
+    token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+
+
+class FriendRequest(models.Model):
+    """one request/friendship record per pair of profiles"""
+    STATUS_CHOICES = [('pending', 'Pending'), ('accepted', 'Accepted'), ('declined', 'Declined'), ('cancelled', 'Cancelled')]
+    from_profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name='sent_friend_requests')
+    to_profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name='received_friend_requests')
+    pair_key = models.CharField(max_length=64, unique=True, editable=False)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='pending')
+    updated_at = models.DateTimeField(auto_now=True)
+
+    @staticmethod
+    def get_pair_key(first, second):
+        return f'{min(first.pk, second.pk)}:{max(first.pk, second.pk)}'
+
+    def save(self, *args, **kwargs):
+        if self.from_profile_id == self.to_profile_id: raise ValueError('You cannot send yourself a friend request.')
+        self.pair_key = f'{min(self.from_profile_id, self.to_profile_id)}:{max(self.from_profile_id, self.to_profile_id)}'
+        super().save(*args, **kwargs)
+
+
+class AdventureInvitation(models.Model):
+    """accepting a pending invitation creates an adventure membership"""
+    STATUS_CHOICES = FriendRequest.STATUS_CHOICES
+    adventure = models.ForeignKey(Adventure, on_delete=models.CASCADE, related_name='invitations')
+    to_profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name='adventure_invitations')
+    invited_by = models.ForeignKey(Profile, on_delete=models.SET_NULL, null=True, related_name='sent_adventure_invitations')
+    role = models.CharField(max_length=10, choices=AdventureMember.ROLE_CHOICES, default='viewer')
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='pending')
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['adventure', 'to_profile'], name='unique_adventure_invitation')]

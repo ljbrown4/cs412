@@ -1,0 +1,94 @@
+<h2 id="aa-delete-title">
+    {% include 'project/icon.html' with mode='delete' %}
+    Delete {{ delete_label }}?
+</h2>
+
+<p>Are you sure you want to delete this {{ delete_label }}?</p>
+
+<div class="aa-delete-summary">
+    {% if delete_kind == 'adventure' %}
+        <h3>{{ adventure.title }}</h3>
+        <p>{{ adventure.start_date }} — {{ adventure.end_date }}</p>
+
+        {% if adventure.cover_image %}
+            <img class="aa-delete-image" src="{{ adventure.cover_image.url }}" alt="{{ adventure.title }}">
+        {% endif %}
+
+    {% elif delete_kind == 'destination' %}
+        <h3>{{ destination.location }}</h3>
+        <p>{{ destination.arrival_date }} — {{ destination.departure_date }}</p>
+
+        {% if destination.cover_image %}
+            <img class="aa-delete-image" src="{{ destination.cover_image.url }}" alt="{{ destination.location }}">
+        {% endif %}
+
+    {% elif delete_kind == 'journal' %}
+        <h3>{{ journal.title }}</h3>
+        <p>{{ journal.timestamp }}</p>
+
+    {% elif delete_kind == 'media' %}
+        <h3>{{ delete_object.entry.title }}</h3>
+
+        {% if delete_object.caption %}
+            <p>{{ delete_object.caption|linebreaksbr }}</p>
+        {% endif %}
+
+        {% if delete_object.get_media_type == 'image' %}
+            <img class="aa-delete-media-preview" src="{{ delete_object.media.url }}"
+                alt="{{ delete_object.caption|default:'Media selected for deletion' }}">
+        {% elif delete_object.get_media_type == 'video' %}
+            <video class="aa-delete-media-preview" controls playsinline preload="metadata">
+                <source src="{{ delete_object.media.url }}">
+            </video>
+        {% endif %}
+
+    {% elif delete_kind == 'item' %}
+        <h3>{{ delete_object.item }}</h3>
+        <p>{{ delete_object.get_item_type_display }}</p>
+
+        {% if delete_object.isPacked %}
+            <p>Packed</p>
+        {% else %}
+            <p>Unpacked</p>
+        {% endif %}
+
+    {% else %}
+        <h3>
+            {{ delete_object.location }}
+            {% if delete_kind == 'transportation' %} → {{ delete_object.final_location }}{% endif %}
+        </h3>
+        <p>{{ delete_object.start_datetime }} — {{ delete_object.end_datetime }}</p>
+        <p>${{ delete_object.price|floatformat:2 }}</p>
+    {% endif %}
+</div>
+
+{% if delete_kind == 'adventure' or delete_kind == 'destination' %}
+    <p>This will also delete:</p>
+
+    <ul class="aa-cascade">
+        {% if delete_kind == 'adventure' %}
+            <li>{{ destinations|length }} destinations</li>
+        {% endif %}
+
+        <li>{{ activities|length }} activities</li>
+        <li>{{ transportations|length }} transportations</li>
+        <li>{{ entries|length }} journal entries</li>
+        <li>{{ lodgings|length }} lodgings</li>
+    </ul>
+{% endif %}
+
+<p class="aa-delete-warning">This action cannot be <strong>undone</strong>.</p>
+
+<form method="post" action="{{ delete_url }}" hx-boost="false">
+    {% csrf_token %}
+
+    <div class="aa-modal-actions">
+        {% if is_modal %}
+            <button type="button" class="aa-button" data-close-modal>Cancel</button>
+        {% else %}
+            <a class="aa-button" href="{{ back_url }}">Cancel</a>
+        {% endif %}
+
+        <button class="aa-button aa-danger" type="submit">Delete {{ delete_label }}</button>
+    </div>
+</form>

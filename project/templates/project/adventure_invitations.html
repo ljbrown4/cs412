@@ -1,0 +1,39 @@
+{% extends 'project/base.html' %}
+
+{% block content %}
+<main class="af-page">
+    <a class="af-back" href="{% url 'friends' %}">← Back to friends</a>
+    <h1>Adventure invitations</h1>
+
+    {% for invitation in invitations %}
+        <section class="af-form social-section">
+            <h2>{{ invitation.adventure.title }}</h2>
+
+            <p>
+                From {{ invitation.invited_by.display_name|default:invitation.invited_by.user.username }}
+                · {{ invitation.get_role_display }}
+            </p>
+
+            <p class="af-form-note">
+                Accepting gives you access to this adventure.
+                Editors can add and edit content; only the owner can delete.
+            </p>
+
+            <form action="{% url 'adventure_invitations' %}" method="post" class="af-actions">
+                {% csrf_token %}
+                <input type="hidden" name="invitation_id" value="{{ invitation.pk }}">
+
+                <button class="aa-button aa-primary" name="action" value="accept" type="submit">
+                    Accept invitation
+                </button>
+
+                <button class="aa-button" name="action" value="decline" type="submit">
+                    Decline
+                </button>
+            </form>
+        </section>
+    {% empty %}
+        <p class="af-form-note">No pending invitations.</p>
+    {% endfor %}
+</main>
+{% endblock %}
