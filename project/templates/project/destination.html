@@ -13,9 +13,20 @@
             <div>
                 <h1>{{ destination.location }}</h1>
                 <p>{{ destination.arrival_date }} — {{ destination.departure_date }}</p>
+
+                {% if destination.last_edited_by %}
+                    <p class="edit-credit">
+                        Last edited by
+                        {{ destination.last_edited_by.display_name|default:destination.last_edited_by.user.username }}
+                        · {{ destination.last_edited_at|date:"M j, Y, g:i a" }}
+                    </p>
+                {% endif %}
             </div>
 
             <div class="aa-destination-actions">
+                <a class="aa-button" href="{% url 'adventure_history' destination.adventure.pk %}">
+                    Adventure edit log
+                </a>
                 {% if can_edit or can_delete %}
                     <div class="aa-actions">
                         {% if can_edit %}

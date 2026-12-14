@@ -166,7 +166,6 @@ REST_FRAMEWORK = {
 }
 
 ## for recovery email 
-import os
 from importlib import import_module
 
 try:

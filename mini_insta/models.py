@@ -104,7 +104,7 @@ class Post(models.Model):
     def get_all_comments(self):
         '''get all comments on a post'''
         comments = Comment.objects.filter(post=self)
-        return comments
+        return comments 
     
     def get_likes(self):
         '''get all likes on a post'''

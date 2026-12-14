@@ -9,6 +9,7 @@ from .views import *
 from django.contrib.auth import views as auth_views
 
 urlpatterns = [
+    #email urls
     path('profile/email/', RecoveryEmailView.as_view(), name='recovery_email'),
     path('profile/email/verify/<str:token>/', VerifyRecoveryEmailView.as_view(), name='verify_recovery_email'),
     path('password/reset/', ArchivePasswordResetView.as_view(), name='archive_password_reset'),
@@ -89,12 +90,14 @@ urlpatterns = [
     path('search', SearchView.as_view(), name="search"),
     path('adventure/<int:pk>/print/',PrintItineraryView.as_view(), name='print_itinerary'),
 
-    #new
+    #profile sharing
     path('profile/share/', ProfileShareView.as_view(), name='profile_share'),
     path('profile/share/qr/', ProfileQRView.as_view(), name='profile_qr'),
     path('profile/connect/<uuid:token>/', ConnectProfileView.as_view(), name='connect_profile'),
     path('friends/', FriendsView.as_view(), name='friends'),
     path('invitations/', AdventureInvitationsView.as_view(), name='adventure_invitations'),
     path('profile/<int:pk>/', OtherProfileDetailView.as_view(), name='other_profile'),
+
+    path('adventure/<int:pk>/history/', AdventureHistoryView.as_view(), name='adventure_history'),
 ]
 

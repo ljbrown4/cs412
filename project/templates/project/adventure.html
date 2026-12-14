@@ -13,6 +13,14 @@
             <div>
                 <h1>{{ adventure.title }}</h1>
                 <p>{{ adventure.start_date }} — {{ adventure.end_date }}</p>
+
+                {% if adventure.last_edited_by %}
+                    <p class="edit-credit">
+                        Last edited by
+                        {{ adventure.last_edited_by.display_name|default:adventure.last_edited_by.user.username }}
+                        · {{ adventure.last_edited_at|date:"M j, Y, g:i a" }}
+                    </p>
+                {% endif %}
             </div>
 
             <div class="aa-actions">
@@ -35,6 +43,10 @@
                         <button class="aa-button" type="submit">Leave adventure</button>
                     </form>
                 {% endif %}
+
+                <a class="aa-button" href="{% url 'adventure_history' adventure.pk %}">
+                    Edit log
+                </a>
 
                 {% if can_delete %}
                     {% include 'project/delete_link.html' with route='delete_adventure' pk=adventure.pk label='adventure' %}

@@ -14,7 +14,7 @@ from django.http import HttpRequest, HttpResponse
 from django.core.exceptions import PermissionDenied
 
 # Create your views here.
-#api imports
+#api imports 
 from rest_framework import generics
 from .serializers import *
 

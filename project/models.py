@@ -42,7 +42,6 @@ class Profile(models.Model):
         """get adventures owned by or shared with this profile"""
         return Adventure.objects.filter(Q(profile=self) | Q(members__profile=self, members__role__in=['editor', 'viewer'])).distinct().order_by('-date_created')
 
-
     def get_friends(self):
         """profiles with an accepted friend request in either direction"""
         requests = FriendRequest.objects.filter(status='accepted')
@@ -62,6 +61,8 @@ class Adventure (models.Model):
     budget = models.FloatField()
     cover_image = models.ImageField(blank=True) #users can add a cover image to display with the adventure on the main dashboard
     profile = models.ForeignKey(Profile, on_delete=models.CASCADE) #fk to the profile that created this adventure
+    last_edited_by = models.ForeignKey(Profile, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    last_edited_at = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         '''return string rep of this adventure'''
@@ -140,6 +141,9 @@ class Destination (models.Model):
     isCompleted = models.BooleanField(default=False)
     cover_image = models.ImageField(blank=True) #users can add a cover image to display with the destination on the adventure dashboard
     adventure = models.ForeignKey(Adventure, on_delete=models.CASCADE) #fk to adventure it is during
+    last_edited_by = models.ForeignKey(Profile, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    last_edited_at = models.DateTimeField(null=True, blank=True)
+    
     
     def __str__(self):
         '''return string rep of this destination'''
@@ -361,6 +365,25 @@ class AdventureInvitation(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['adventure', 'to_profile'], name='unique_adventure_invitation')]
+
+class AdventureChange(models.Model):
+    """record edits so members can see what changed"""
+
+    adventure = models.ForeignKey(Adventure, on_delete=models.CASCADE, related_name='changes')
+    edited_by = models.ForeignKey(Profile, on_delete=models.SET_NULL, null=True, related_name='+')
+    editor_name = models.CharField(max_length=150)
+    timestamp = models.DateTimeField(auto_now_add=True)
+
+    object_type = models.CharField(max_length=30)
+    object_id = models.PositiveBigIntegerField()
+    object_name = models.TextField()
+    action = models.CharField(max_length=10, default='edited')
+
+    before = models.JSONField(default=dict)
+    after = models.JSONField(default=dict)
+
+    class Meta:
+        ordering = ['-timestamp', '-pk']
 
 class PlanningTask(models.Model):
     """a task to finish before or during a trip"""

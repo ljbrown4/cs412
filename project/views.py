@@ -22,7 +22,60 @@ from datetime import date
 from collections import OrderedDict #looked this up
 from datetime import timedelta #so that the days in between can also be populated
 
+#email recovery
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth import views as auth_views
+from django.contrib.auth.tokens import PasswordResetTokenGenerator
+from django.core import signing
+from django.core.mail import send_mail
+from django.core.exceptions import ImproperlyConfigured
+from django.db import IntegrityError
+from django.template.loader import render_to_string
+from django.utils.decorators import method_decorator
+from django.views.decorators.debug import sensitive_post_parameters
+from django.views.decorators.cache import never_cache
+from urllib.parse import urlsplit
+import logging
+import uuid
+
+import json
+from django.core.serializers.json import DjangoJSONEncoder
+from django.db import models
+
 # Create your views here.
+def edit_values(item):
+    """get the fields that can appear in the edit log"""
+    values = {}
+
+    for field in item._meta.concrete_fields:
+        if field.primary_key or field.is_relation: continue
+        if isinstance(field, models.FileField): continue
+        if field.name in ['timestamp', 'date_created', 'last_edited_at']: continue
+
+        values[field.name] = getattr(item, field.name)
+
+    return json.loads(json.dumps(values, cls=DjangoJSONEncoder))
+
+
+def log_edit(item, profile, before):
+    """save only the fields that actually changed"""
+    after = edit_values(item)
+    changed = [field for field in before if before[field] != after.get(field)]
+
+    if not changed: return
+
+    if isinstance(item, Adventure): adventure = item
+    elif isinstance(item, (Destination, PackingItem)): adventure = item.adventure
+    else: adventure = item.destination.adventure
+
+    name = getattr(item, 'title', '') or getattr(item, 'location', '') or getattr(item, 'item', '') or str(item)
+
+    AdventureChange.objects.create(
+        adventure=adventure, edited_by=profile, editor_name=profile.display_name or profile.user.username,
+        object_type=item._meta.model_name, object_id=item.pk, object_name=name, action='edited',
+        before={field: before[field] for field in changed}, after={field: after[field] for field in changed})
+    
 def make_days(start, end, items):
     """Date navigation includes empty days and events spanning several days."""
     grouped = OrderedDict()
@@ -128,6 +181,23 @@ class AdventureAccessMixin(ProfileRequiredMixin):
         context['can_delete'] = self.access_role == 'owner'
         context['membership_adventure'] = self.access_adventure
         return context
+
+class EditLogMixin:
+    """record edits made through an update form"""
+
+    def form_valid(self, form):
+        old = type(form.instance).objects.get(pk=form.instance.pk)
+        before = edit_values(old)
+        profile = self.get_profile()
+
+        if hasattr(form.instance, 'last_edited_by'):
+            form.instance.last_edited_by = profile
+            form.instance.last_edited_at = timezone.now()
+
+        response = super().form_valid(form)
+        log_edit(self.object, profile, before)
+
+        return response
 
 class InformationView(ProfileRequiredMixin, TemplateView):
     template_name = 'project/information.html'
@@ -283,8 +353,9 @@ class CreateProfileView(CreateView):
     def get_success_url(self):
         '''send new users to the info page for an introduction to adventureArchive'''
         return reverse('information')
-#adventure views
 
+    
+#adventure views
 class AdventureListView(ProfileRequiredMixin, ListView):
     '''show owned adventures separately from adventures shared with this profile'''
 
@@ -493,7 +564,12 @@ class AdventureDetailView(AdventureAccessMixin, DetailView):
 
             if form.is_valid():
                 self.object.notes = form.cleaned_data['notes']
+                before = edit_values(type(self.object).objects.get(pk=self.object.pk))
                 self.object.save(update_fields=['notes'])
+                self.object.last_edited_by = self.get_profile()
+                self.object.last_edited_at = timezone.now()
+                self.object.save(update_fields=['last_edited_by', 'last_edited_at'])
+                log_edit(self.object, self.get_profile(), before)
             else:
                 context['planning_notes_form'] = form
 
@@ -540,7 +616,7 @@ class AdventureDetailView(AdventureAccessMixin, DetailView):
         tab = 'overview' if request.POST.get('return_tab') == 'overview' else 'planning'
         return redirect(reverse('adventure', args=[self.object.pk]) + '?tab=' + tab)
 
-class UpdateAdventureView(AdventureAccessMixin, UpdateView):
+class UpdateAdventureView(AdventureAccessMixin, EditLogMixin, UpdateView):
     permission_model = Adventure
     required_role = 'edit'
 
@@ -918,7 +994,12 @@ class DestinationDetailView(AdventureAccessMixin, DetailView):
 
             if form.is_valid():
                 self.object.notes = form.cleaned_data['notes']
+                before = edit_values(type(self.object).objects.get(pk=self.object.pk))
                 self.object.save(update_fields=['notes'])
+                self.object.last_edited_by = self.get_profile()
+                self.object.last_edited_at = timezone.now()
+                self.object.save(update_fields=['last_edited_by', 'last_edited_at'])
+                log_edit(self.object, self.get_profile(), before)
             else:
                 context['planning_notes_form'] = form
 
@@ -966,7 +1047,7 @@ class DestinationDetailView(AdventureAccessMixin, DetailView):
         return redirect(reverse('destination', args=[self.object.pk]) + '?tab=' + tab)
 
 
-class UpdateDestinationView(AdventureAccessMixin, UpdateView):
+class UpdateDestinationView(AdventureAccessMixin, EditLogMixin, UpdateView):
     permission_model = Destination
     required_role = 'edit'
 
@@ -1248,7 +1329,7 @@ class JournalDetailView(AdventureAccessMixin, DetailView):
 
         return context   
     
-class UpdateJournalView(AdventureAccessMixin, UpdateView):
+class UpdateJournalView(AdventureAccessMixin, EditLogMixin, UpdateView):
     permission_model = JournalEntry
     required_role = 'edit'
 
@@ -1370,10 +1451,6 @@ class DeleteJournalView(ConfirmationMixin, AdventureAccessMixin, DeleteView):
         pk = self.kwargs['pk']
         journal = JournalEntry.objects.get(pk=pk)
         return reverse('destination', args=[journal.destination.pk])
-
-
-
-
 
 #media views
 class MediaDetailView(AdventureAccessMixin, DetailView):
@@ -1628,10 +1705,8 @@ class CreateTransportationView(AdventureAccessMixin, CreateView):
         pk = self.kwargs['pk']
         destination = Destination.objects.get(pk=pk)
         return reverse('destination', args=[destination.pk])
-
-    
-    
-class UpdateTransportationView(AdventureAccessMixin, UpdateView):
+ 
+class UpdateTransportationView(AdventureAccessMixin, EditLogMixin, UpdateView):
     permission_model = Transportation
     required_role = 'edit'
 
@@ -1709,8 +1784,6 @@ class DeleteTransportationView(ConfirmationMixin, AdventureAccessMixin, DeleteVi
         pk = self.kwargs['pk']
         transportation = Transportation.objects.get(pk=pk)
         return reverse('destination', args=[transportation.destination.pk])
-    
-
 
 #lodging views
 class LodgingListView(AdventureAccessMixin, ListView):
@@ -1847,7 +1920,7 @@ class CreateLodgingView(AdventureAccessMixin, CreateView):
         destination = Destination.objects.get(pk=pk)
         return reverse('destination', args=[destination.pk])
 
-class UpdateLodgingView(AdventureAccessMixin, UpdateView):
+class UpdateLodgingView(AdventureAccessMixin, EditLogMixin, UpdateView):
     permission_model = Lodging
     required_role = 'edit'
 
@@ -1925,9 +1998,6 @@ class DeleteLodgingView(ConfirmationMixin, AdventureAccessMixin, DeleteView):
         pk = self.kwargs['pk']
         lodging = Lodging.objects.get(pk=pk)
         return reverse('destination', args=[lodging.destination.pk])
-    
-
-
 
 #activity views
 class ActivityListView(AdventureAccessMixin, ListView):
@@ -2065,9 +2135,8 @@ class CreateActivityView(AdventureAccessMixin, CreateView):
         pk = self.kwargs['pk']
         destination = Destination.objects.get(pk=pk)
         return reverse('destination', args=[destination.pk])
-
   
-class UpdateActivityView(AdventureAccessMixin, UpdateView):
+class UpdateActivityView(AdventureAccessMixin, EditLogMixin, UpdateView):
     permission_model = Activity
     required_role = 'edit'
 
@@ -2146,10 +2215,6 @@ class DeleteActivityView(ConfirmationMixin, AdventureAccessMixin, DeleteView):
         activity = Activity.objects.get(pk=pk)
         return reverse('destination', args=[activity.destination.pk])
     
-
-
-
-
 #packing views
 class PackingListView(AdventureAccessMixin, ListView):
     permission_model = Adventure
@@ -2236,7 +2301,7 @@ class PackingDetailView(AdventureAccessMixin, DetailView):
 
         return context
 
-class UpdatePackingView(AdventureAccessMixin, UpdateView):
+class UpdatePackingView(AdventureAccessMixin, EditLogMixin, UpdateView):
     permission_model = PackingItem
     required_role = 'edit'
 
@@ -2435,9 +2500,7 @@ class PrintItineraryView(AdventureAccessMixin, TemplateView):
 
         return context
 
-
-
-
+#friends and profile sharing views
 class ProfileShareView(ProfileRequiredMixin, TemplateView):
     template_name = 'project/profile_share.html'
 
@@ -2451,7 +2514,6 @@ class ProfileShareView(ProfileRequiredMixin, TemplateView):
         context['back_url'] = reverse('profile')
         return context
 
-
 class ProfileQRView(ProfileRequiredMixin, View):
     def get(self, request, *args, **kwargs):
         import qrcode
@@ -2464,7 +2526,6 @@ class ProfileQRView(ProfileRequiredMixin, View):
         response = HttpResponse(output.getvalue(), content_type='image/svg+xml')
         response['Cache-Control'] = 'private, no-store'
         return response
-
 
 class ConnectProfileView(ProfileRequiredMixin, TemplateView):
     template_name = 'project/connect_profile.html'
@@ -2497,7 +2558,6 @@ class ConnectProfileView(ProfileRequiredMixin, TemplateView):
             connection.status = 'pending'
             connection.save()
         return redirect('connect_profile', token=kwargs['token'])
-
 
 class FriendsView(ProfileRequiredMixin, TemplateView):
     template_name = 'project/friends.html'
@@ -2535,7 +2595,6 @@ class FriendsView(ProfileRequiredMixin, TemplateView):
 
         connection.save()
         return redirect('friends')
-
 
 class AdventureMembersView(AdventureAccessMixin, TemplateView):
     """owner manages members and sends invitations to accepted friends"""
@@ -2603,7 +2662,6 @@ class AdventureMembersView(AdventureAccessMixin, TemplateView):
             return redirect('adventure_members', pk=adventure.pk)
         return HttpResponseBadRequest('Choose a valid action.')
 
-
 class AdventureInvitationsView(ProfileRequiredMixin, TemplateView):
     template_name = 'project/adventure_invitations.html'
 
@@ -2641,34 +2699,12 @@ class AdventureInvitationsView(ProfileRequiredMixin, TemplateView):
         invitation.save(update_fields=['status', 'updated_at'])
         return redirect('adventure_invitations')
 
-
-
-
-
 # Email verification and password recovery
-from django.conf import settings
-from django.contrib import messages
-from django.contrib.auth import views as auth_views
-from django.contrib.auth.tokens import PasswordResetTokenGenerator
-from django.core import signing
-from django.core.mail import send_mail
-from django.core.exceptions import ImproperlyConfigured
-from django.db import IntegrityError
-from django.template.loader import render_to_string
-from django.utils.decorators import method_decorator
-from django.views.decorators.debug import sensitive_post_parameters
-from django.views.decorators.cache import never_cache
-from urllib.parse import urlsplit
-import logging
-import uuid
-
 
 recovery_logger = logging.getLogger(__name__)
 
-
 def recovery_ready():
     return len(getattr(settings, 'RECOVERY_TOKEN_SECRET', '')) >= 32
-
 
 def recovery_origin():
     origin = settings.ARCHIVE_PUBLIC_ORIGIN.rstrip('/')
@@ -2676,7 +2712,6 @@ def recovery_origin():
     if parts.scheme not in ['http', 'https'] or not parts.netloc or parts.path or parts.query or parts.fragment or parts.username:
         raise ImproperlyConfigured('ARCHIVE_PUBLIC_ORIGIN must be an origin such as https://cs-webapps.bu.edu, without a path.')
     return origin
-
 
 def recovery_email_context(request):
     profile = None
@@ -2687,7 +2722,6 @@ def recovery_email_context(request):
         'show_recovery_email_prompt': bool(profile and not profile.recovery_email and current_page not in ['recovery_email', 'verify_recovery_email']),
         'recovery_email_pending': bool(profile and profile.pending_email),
     }
-
 
 def queue_verification_email(request, profile):
     if not recovery_ready():
@@ -2716,7 +2750,6 @@ def queue_verification_email(request, profile):
             messages.error(request, 'We couldn’t send the verification email right now. You can try again from your profile.')
 
     transaction.on_commit(deliver)
-
 
 @method_decorator(sensitive_post_parameters('current_password'), name='dispatch')
 class RecoveryEmailView(ProfileRequiredMixin, TemplateView):
@@ -2804,7 +2837,6 @@ class VerifyRecoveryEmailView(ProfileRequiredMixin, TemplateView):
         messages.success(request, 'Your recovery email is verified. You can now use it if you forget your username or password.')
         return redirect('recovery_email')
 
-
 class RecoveryTokenGenerator(PasswordResetTokenGenerator):
     # Recovery links use a separate private key, not a key committed with the coursework.
     @property
@@ -2820,9 +2852,7 @@ class RecoveryTokenGenerator(PasswordResetTokenGenerator):
         email = Profile.objects.filter(user=user).values_list('recovery_email', flat=True).first() or ''
         return super()._make_hash_value(user, timestamp) + email
 
-
 recovery_tokens = RecoveryTokenGenerator()
-
 
 class ArchivePasswordResetView(auth_views.PasswordResetView):
     form_class = RecoveryPasswordResetForm
@@ -2844,7 +2874,6 @@ class ArchivePasswordResetView(auth_views.PasswordResetView):
         form.save(domain_override=origin.netloc, use_https=origin.scheme == 'https', token_generator=self.token_generator, from_email=settings.DEFAULT_FROM_EMAIL, email_template_name=self.email_template_name, subject_template_name=self.subject_template_name, request=self.request)
         return redirect('archive_password_reset_done')
 
-
 class ArchivePasswordResetConfirmView(auth_views.PasswordResetConfirmView):
     template_name = 'project/password_reset_confirm.html'
     token_generator = recovery_tokens
@@ -2859,4 +2888,35 @@ class ArchivePasswordResetConfirmView(auth_views.PasswordResetConfirmView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['back_url'] = reverse('project_login')
+        return context
+
+class AdventureHistoryView(AdventureAccessMixin, TemplateView):
+    """show members the edits made within their adventure"""
+
+    template_name = 'project/adventure_history.html'
+    permission_model = Adventure
+    required_role = 'view'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        adventure = self.access_adventure
+        profile = self.get_profile()
+        changes = list(adventure.changes.filter(action='edited')[:200])
+
+        for change in changes:
+            change.rows = []
+
+            for field, old in change.before.items():
+                change.rows.append({
+                    'label': field.replace('_', ' ').capitalize(),
+                    'before': old,
+                    'after': change.after.get(field),
+                })
+
+        context['adventure'] = adventure
+        context['changes'] = changes
+        context['profile'] = profile
+        context['pfp'] = profile.profile_image
+        context['back_url'] = reverse('adventure', args=[adventure.pk])
+
         return context

@@ -1,0 +1,57 @@
+{% extends 'project/base.html' %}
+
+{% block content %}
+<main class="af-page">
+    <a class="af-back" href="{% url 'adventure' adventure.pk %}">
+        ← Back to adventure
+    </a>
+
+    <h1>Edit log</h1>
+    <p class="af-context">{{ adventure.title }}</p>
+
+    <p class="aa-muted">
+        The latest 200 edits. Use the regular edit pages to change any values back.
+    </p>
+
+    <div class="edit-log">
+        {% for change in changes %}
+            <article class="edit-log-entry">
+                <h2>{{ change.object_name }}</h2>
+
+                <p class="edit-log-meta">
+                    Edited by {{ change.editor_name }}
+                    · {{ change.timestamp|date:"M j, Y, g:i a" }}
+                </p>
+
+                <details>
+                    <summary>See what changed</summary>
+
+                    <dl class="edit-log-fields">
+                        {% for row in change.rows %}
+                            <div>
+                                <dt>{{ row.label }}</dt>
+
+                                <dd>
+                                    <div>
+                                        <strong>Before</strong>
+                                        {{ row.before|default_if_none:"—"|linebreaksbr }}
+                                    </div>
+
+                                    <div>
+                                        <strong>After</strong>
+                                        {{ row.after|default_if_none:"—"|linebreaksbr }}
+                                    </div>
+                                </dd>
+                            </div>
+                        {% endfor %}
+                    </dl>
+                </details>
+            </article>
+        {% empty %}
+            <article class="edit-log-entry">
+                <p>No edits recorded yet.</p>
+            </article>
+        {% endfor %}
+    </div>
+</main>
+{% endblock %}

@@ -6,6 +6,10 @@ from django import forms
 from .models import *
 from django.core.exceptions import ValidationError #looked up online how to raise errors for incorrect date input
 
+from django.contrib.auth.forms import UserCreationForm, PasswordResetForm
+from django.utils import timezone
+from datetime import timedelta
+
 #adventure forms
 class CreateAdventureForm(forms.ModelForm):
     '''a form to add an adventure to the database'''
@@ -81,8 +85,6 @@ class CreateProfileForm(forms.ModelForm):
 
 
 #destination forms
-
-
 class CreateDestinationForm(forms.ModelForm):
     '''a form to add a destination to the database'''
 
@@ -368,11 +370,6 @@ class PlanningTaskForm(forms.Form):
 
 
 # Signup and account recovery
-from django.contrib.auth.forms import UserCreationForm, PasswordResetForm
-from django.utils import timezone
-from datetime import timedelta
-
-
 class CreateLoginForm(UserCreationForm):
     email = forms.EmailField(label='Recovery email', max_length=254, help_text='We’ll send a link to verify this address. You’ll still log in with your username.')
 
