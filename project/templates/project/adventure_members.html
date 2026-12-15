@@ -15,7 +15,7 @@
             They receive access only after accepting your invitation.
         </p>
 
-        <form action="{% url 'adventure_members' adventure.pk %}" method="post">
+        <form data-modal-form="Invite a friend" action="{% url 'adventure_members' adventure.pk %}" method="post">
             {% csrf_token %}
             <input type="hidden" name="action" value="invite">
 
@@ -54,7 +54,7 @@
                 </p>
 
                 <form action="{% url 'adventure_members' adventure.pk %}" method="post"
-                    onsubmit="return confirm('Cancel this invitation? They will no longer be able to accept it.');">
+                    data-confirm="Cancel this invitation? They will no longer be able to accept it.">
                     {% csrf_token %}
                     <input type="hidden" name="action" value="cancel_invitation">
                     <input type="hidden" name="invitation_id" value="{{ invitation.pk }}">
@@ -70,7 +70,8 @@
     <!-- members who already have access -->
     <section class="af-form social-section">
         <h2>Current members</h2>
-        <p><strong>{{ adventure.profile.user.username }}</strong> · Owner</p>
+        <p>
+<strong>{{ adventure.profile.user.username }}</strong> · Owner</p>
 
         <p class="af-form-note">
             Viewers can read. Editors can add and edit.
@@ -103,7 +104,7 @@
                 </form>
 
                 <form action="{% url 'adventure_members' adventure.pk %}" method="post"
-                    onsubmit="return confirm('Remove this member? They will lose access to this adventure.');">
+                    data-confirm="Remove this member? They will lose access to this adventure.">
                     {% csrf_token %}
                     <input type="hidden" name="action" value="remove">
                     <input type="hidden" name="member_id" value="{{ member.pk }}">

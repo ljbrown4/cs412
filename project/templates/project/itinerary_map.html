@@ -1,0 +1,44 @@
+{% include 'project/trip_alerts.html' %}<div class="itinerary-map-view" data-itinerary-map data-geocode-url="{% url 'address_lookup' %}">
+<div class="map-toolbar">
+<a class="aa-button aa-small" href="{% if destination %}{% url 'destination_calendar' destination.pk %}{% else %}{% url 'trip_export' adventure.pk 'ics' %}{% endif %}">Export calendar</a>
+<div class="aa-view-switch">
+<button type="button" class="is-active" data-map-mode="list" aria-pressed="true">List</button>
+<button type="button" data-map-mode="map" aria-pressed="false">Map</button>
+</div>
+<label class="map-day-control">Day <select data-map-day>
+<option value="">All days</option>{% for day in days %}<option value="{{ day.date|date:'Y-m-d' }}">{{ day.date|date:'M j' }}</option>{% endfor %}</select>
+</label>
+</div>
+{{ itinerary_map|json_script:'itinerary-map-data' }}
+<div data-map-panel hidden>
+<div class="map-legend">
+<span class="legend-transportation">Transportation</span>
+<span class="legend-lodging">Accommodations</span>
+<span class="legend-activity">Activities</span>
+</div>
+<div class="map-with-itinerary">
+<section class="map-main">
+<div class="archive-map" data-map-canvas>
+</div>
+<p data-map-status role="status">
+</p>
+<p class="aa-muted">Activities are numbered chronologically across All days; selecting a day restarts at 1. Stays and transportation use icons. Transportation marks departure only. Items without a matched address remain in the list.</p>
+</section>
+<aside class="map-itinerary-side">
+<section class="map-trip-summary">
+<h3>Trip summary</h3>
+<strong>{{ adventure.title }}</strong>
+<p>{{ adventure.start_date }} — {{ adventure.end_date }}</p>
+</section>
+<div class="map-side-heading">
+<h3>Itinerary</h3>
+<span data-map-count>
+</span>
+</div>
+<div class="map-itinerary-items" data-map-itinerary>
+</div>
+</aside>
+</div>
+</div>
+<div data-list-panel>{% include 'project/timeline.html' %}</div>
+</div>

@@ -1,20 +1,47 @@
 {% extends 'project/base.html' %}
 
 {% block content %}
-<main class="itinerary-print-page">
+<main class="itinerary-print-page trip-print-page">
     <header class="itinerary-print-heading">
         <div>
             <a class="itinerary-print-back" href="{% url 'adventure' adventure.pk %}">← Back to adventure</a>
-            <p class="itinerary-print-label">Trip itinerary</p>
+            <p class="itinerary-print-label">Your trip, in one place</p>
             <h1>{{ adventure.title }}</h1>
             <p>{{ adventure.start_date }} — {{ adventure.end_date }}</p>
         </div>
 
         <button class="aa-button aa-primary" type="button" onclick="window.print()">
-            Save as PDF / Print
+            Print / save PDF
         </button>
     </header>
 
+    <section class="trip-print-controls" aria-label="Print options">
+        <p>Choose the sections you want. Then print a copy or save a PDF.</p>
+        <div>{% for section in print_sections %}<label>
+<input type="checkbox" data-print-toggle="{{ section.key }}" checked> {{ section.label }}</label>{% endfor %}<label>
+<input type="checkbox" data-print-toggle="media"> Journal photos &amp; media</label>
+</div>
+        <div class="aa-actions">
+<a class="aa-button" href="{% url 'trip_export' adventure.pk 'ics' %}">Export calendar (.ics)</a>
+<a class="aa-button" href="{% url 'trip_export' adventure.pk 'json' %}">Export trip data (JSON)</a>
+<a class="aa-button" href="{% url 'trip_export' adventure.pk 'csv' %}">Export itinerary (CSV)</a>
+<a class="aa-button" href="{% url 'trip_export' adventure.pk 'zip' %}">Full trip spreadsheets (ZIP)</a>
+</div>
+    </section>
+    <section data-print-section="destinations">
+<h2>Your destinations</h2>
+<div class="trip-print-columns">{% for destination in trip_packet.destinations %}<article class="trip-print-card">
+<h3>{{ destination.name }}</h3>
+<p>{{ destination.city }}{% if destination.region %}, {{ destination.region }}{% endif %}{% if destination.country %} · {{ destination.country }}{% endif %}</p>
+<p>{{ destination.start }} — {{ destination.end }}</p>
+</article>{% empty %}<p>No destinations added.</p>{% endfor %}</div>
+</section>
+    <section data-print-section="planning">
+<h2>Plans &amp; reminders</h2>{% if adventure.notes %}<div class="trip-print-notes">{{ adventure.notes|linebreaks }}</div>{% endif %}<ul class="trip-print-checklist">{% for task in trip_packet.tasks %}<li>{% if task.isCompleted %}✓{% else %}○{% endif %} {{ task.task }}{% if task.isHighPriority %} · Priority{% endif %}</li>{% endfor %}</ul>{% for destination in trip_packet.destinations %}{% if destination.notes or destination.tasks %}<article class="trip-print-card">
+<h3>{{ destination.name }}</h3>{{ destination.notes|linebreaks }}<ul class="trip-print-checklist">{% for task in destination.tasks %}<li>{% if task.isCompleted %}✓{% else %}○{% endif %} {{ task.task }}{% if task.isHighPriority %} · Priority{% endif %}</li>{% endfor %}</ul>
+</article>{% endif %}{% endfor %}</section>
+    <section data-print-section="itinerary">
+<h2>Your itinerary &amp; bookings</h2>
     {% for day, items in itinerary.items %}
         <section class="itinerary-print-day">
             <h2>{{ day|date:"l, F j, Y" }}</h2>
@@ -60,6 +87,90 @@
                                     <dd>${{ item.price|floatformat:2 }}</dd>
                                 </div>
                             {% endif %}
+                            <div>
+<dt>Booking</dt>
+<dd>{{ item.get_booking_status_display }}</dd>
+</div>{% if item.payment_due %}<div>
+<dt>Payment due</dt>
+<dd>{{ item.payment_due|date:"M j, Y" }}</dd>
+</div>{% endif %}{% if item.cancel_by %}<div>
+<dt>Free cancellation ends</dt>
+<dd>{{ item.cancel_by|date:"M j, Y" }}</dd>
+</div>{% endif %}
+                            {% if item.address %}<div>
+<dt>Address</dt>
+<dd>{{ item.address }}</dd>
+</div>{% endif %}
+                            {% if item.departure_address %}<div>
+<dt>Departure address</dt>
+<dd>{{ item.departure_address }}</dd>
+</div>{% endif %}
+                            {% if item.provider %}<div>
+<dt>Company</dt>
+<dd>{{ item.provider }}</dd>
+</div>{% endif %}
+                            {% if item.service_number %}<div>
+<dt>Number</dt>
+<dd>{{ item.service_number }}</dd>
+</div>{% endif %}
+                            {% if item.seat %}<div>
+<dt>Seat</dt>
+<dd>{{ item.seat }}</dd>
+</div>{% endif %}
+                            {% if item.arrival_address %}<div>
+<dt>Arrival address</dt>
+<dd>{{ item.arrival_address }}</dd>
+</div>{% endif %}
+                            {% if item.travel_class %}<div>
+<dt>Class</dt>
+<dd>{{ item.travel_class }}</dd>
+</div>{% endif %}
+                            {% if item.departure_terminal %}<div>
+<dt>Departure terminal</dt>
+<dd>{{ item.departure_terminal }}</dd>
+</div>{% endif %}
+                            {% if item.arrival_terminal %}<div>
+<dt>Arrival terminal</dt>
+<dd>{{ item.arrival_terminal }}</dd>
+</div>{% endif %}
+                            {% if item.room_type %}<div>
+<dt>Room</dt>
+<dd>{{ item.room_type }}</dd>
+</div>{% endif %}
+                            {% if item.contact_phone %}<div>
+<dt>Property phone</dt>
+<dd>{{ item.contact_phone }}</dd>
+</div>{% endif %}
+                            {% if item.late_checkin %}<div>
+<dt>Late check-in</dt>
+<dd>{{ item.late_checkin_time|time:'g:i a' }} {{ item.late_checkin_instructions }}</dd>
+</div>{% endif %}
+                            {% if item.website %}<div>
+<dt>Website / booking</dt>
+<dd>
+<a href="{{ item.website }}">Open booking website</a>
+</dd>
+</div>{% endif %}
+                            {% if item.baggage %}<div>
+<dt>Baggage</dt>
+<dd>{{ item.baggage }}</dd>
+</div>{% endif %}
+                            {% if item.contact_email %}<div>
+<dt>Property email</dt>
+<dd>{{ item.contact_email }}</dd>
+</div>{% endif %}
+                            {% if item.get_amenities_display %}<div>
+<dt>Amenities</dt>
+<dd>{{ item.get_amenities_display|join:', ' }}{% if item.other_amenities %}, {{ item.other_amenities }}{% endif %}</dd>
+</div>{% endif %}
+                            {% if item.boarding_instructions %}<div>
+<dt>Boarding</dt>
+<dd>{{ item.boarding_instructions|linebreaksbr }}</dd>
+</div>{% endif %}
+                            {% if item.lounge_notes %}<div>
+<dt>Lounge notes</dt>
+<dd>{{ item.lounge_notes|linebreaksbr }}</dd>
+</div>{% endif %}
                         </dl>
 
                         {% if item.notes %}
@@ -75,5 +186,50 @@
     {% empty %}
         <p class="itinerary-print-empty">No itinerary items added yet.</p>
     {% endfor %}
+</section>
+<section data-print-section="budget">
+<h2>Budget</h2>
+<div class="trip-print-metrics">
+<span>Budget <strong>${{ adventure.budget|floatformat:2 }}</strong>
+</span>
+<span>Total planned <strong>${{ trip_packet.budget.totals.total|floatformat:2 }}</strong>
+</span>
+<span>Paid <strong>${{ trip_packet.budget.totals.paid|floatformat:2 }}</strong>
+</span>
+<span>Remaining <strong>${{ trip_packet.budget.totals.remaining|floatformat:2 }}</strong>
+</span>
+</div>
+<table class="trip-print-table">
+<thead>
+<tr>
+<th>Item</th>
+<th>Status</th>
+<th>Price</th>
+<th>Paid</th>
+<th>Due</th>
+</tr>
+</thead>
+<tbody>{% for row in trip_packet.budget.rows %}<tr>
+<td>{{ row.title }}</td>
+<td>{{ row.status_label }}</td>
+<td>${{ row.cost|floatformat:2 }}</td>
+<td>${{ row.paid|floatformat:2 }}</td>
+<td>${{ row.due|floatformat:2 }}</td>
+</tr>{% endfor %}</tbody>
+</table>
+</section>
+<section data-print-section="packing">
+<h2>Packing list</h2>
+<ul class="trip-print-checklist">{% for item in trip_packet.packing %}<li>{% if item.isPacked %}✓{% else %}○{% endif %} <strong>{{ item.item }}</strong>{% if item.notes %} · {{ item.notes }}{% endif %}</li>{% empty %}<li>No packing items.</li>{% endfor %}</ul>
+</section>
+<section data-print-section="journals">
+<h2>Journal entries</h2>{% for destination in trip_packet.destinations %}{% for entry in destination.journals %}<article class="trip-print-journal">
+<h3>{{ entry.title }}</h3>
+<p class="aa-muted">{{ destination.name }} · {{ entry.date }}</p>{{ entry.text|linebreaks }}</article>{% endfor %}{% endfor %}</section>
+<section data-print-section="media" hidden>
+<h2>Journal photos &amp; media</h2>
+<div class="trip-print-media">{% for destination in trip_packet.destinations %}{% for entry in destination.journals %}{% for media in entry.media %}<figure>{% if media.type == 'image' %}<img src="{{ media.url }}" alt="{{ media.caption }}" loading="lazy">{% else %}<a href="{{ media.url }}">Open {{ media.type }}</a>{% endif %}<figcaption>{{ entry.title }} · {{ media.caption }}</figcaption>
+</figure>{% endfor %}{% endfor %}{% endfor %}</div>
+</section>
 </main>
 {% endblock %}

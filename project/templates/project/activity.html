@@ -1,117 +1,59 @@
-<!-- # File: activity.html
-# Author: Leigh Brown (ljbrown4@bu.edu), 4/15/2026
-# Description: page for a specific activity during a destination -->
 {% extends 'project/base.html' %}
-
 {% block content %}
-<main class="aa-page aa-detail-page">
-    {% if activity.last_edited_by %}
-        <p class="edit-credit">
-            Last edited by
-            {{ activity.last_edited_by.display_name|default:activity.last_edited_by.user.username }}
-            · {{ activity.last_edited_at|date:"M j, Y, g:i a" }}
-        </p>
-    {% endif %}
-
-    {% with item=activity kind='activity' label='activity' edit_route='update_activity' delete_route='delete_activity' %}
-        <header class="aa-detail-heading">
-            <div>
-                <span class="aa-type">
-                    {% if kind == 'transportation' %}
-                        {% include 'project/icon.html' with mode=item.travel_type %}
-                        {{ item.get_travel_type_display }}
-                    {% else %}
-                        {% include 'project/icon.html' with mode=kind %}
-                        {{ label }}
-                    {% endif %}
-                </span>
-
-                <h1>
-                    {% if kind == 'journal' %}
-                        {{ item.title }}
-                    {% elif kind == 'transportation' %}
-                        Transportation details
-                    {% else %}
-                        {{ item.location }}
-                    {% endif %}
-                </h1>
-
-                {% if kind == 'journal' %}
-                    <p class="aa-muted">{{ item.timestamp }}</p>
-                {% endif %}
-            </div>
-
-            <a class="aa-adventure-link" href="{% url 'adventure' adventure.pk %}">
-                {% if adventure.cover_image %}
-                    <img src="{{ adventure.cover_image.url }}" alt="{{ adventure.title }}">
-                {% endif %}
-
-                <span>
-                    <strong>{{ adventure.title }}</strong>
-                    <span>View adventure →</span>
-                </span>
-            </a>
-        </header>
-
-        {% if can_edit or can_delete %}
-            <div class="aa-actions aa-detail-actions">
-                {% if can_edit %}
-                    <a class="aa-button" href="{% url edit_route item.pk %}">
-                        Edit {{ label }}
-                    </a>
-                {% endif %}
-
-                {% if can_delete %}
-                    {% include 'project/delete_link.html' with route=delete_route pk=item.pk label=label %}
-                {% endif %}
-            </div>
-        {% endif %}
-    {% endwith %}
-
-    <section class="aa-detail-panel">
-        <dl class="aa-facts">
-            <div>
-                <dt>Location</dt>
-                <dd>{{ activity.location }}</dd>
-            </div>
-
-            <div>
-                <dt>Start</dt>
-                <dd>{{ activity.start_datetime }}</dd>
-            </div>
-
-            <div>
-                <dt>End</dt>
-                <dd>{{ activity.end_datetime }}</dd>
-            </div>
-
-            <div>
-                <dt>Price</dt>
-                <dd>${{ activity.price|floatformat:2 }}</dd>
-            </div>
-
-            <div>
-                <dt>Destination</dt>
-                <dd>
-                    <a href="{% url 'destination' activity.destination.pk %}">
-                        {{ activity.destination.location }}
-                    </a>
-                </dd>
-            </div>
-        </dl>
-
-        {% if activity.website %}
-            <div class="itinerary-booking-link">
-                <a class="aa-button" href="{{ activity.website }}" target="_blank" rel="noopener noreferrer">Open website / booking →</a>
-            </div>
-        {% endif %}
-
-        <section class="aa-notes">
-            <h3>Notes</h3>
-            <div>{{ activity.notes|default:"No notes added."|linebreaksbr }}</div>
-        </section>
-    </section>
-
-    {% include 'project/more_adventures.html' %}
-</main>
+<main class="aa-page item-detail-page">
+<nav class="item-breadcrumb" aria-label="Trip">
+<a href="{% url 'destination' activity.destination.pk %}">← {{ activity.destination.location }}</a>
+<a href="{% url 'adventure' adventure.pk %}">{{ adventure.title }}</a>
+</nav>
+<header class="item-page-heading">
+<div>
+<div class="item-heading-meta">
+<span class="aa-type">Activity</span>
+</div>
+<h1>{{ activity.location }}</h1>
+</div>
+<div class="aa-actions">{% if can_edit %}<a class="aa-button" href="{% url 'update_activity' activity.pk %}">Edit</a>{% endif %}{% if can_delete %}{% include 'project/delete_link.html' with route='delete_activity' pk=activity.pk label='activity' %}{% endif %}</div>
+</header>
+{% include 'project/trip_alerts.html' %}<div class="item-detail-panel">
+<div class="item-details-grid">
+<section class="item-section">
+<h2>When &amp; where</h2>
+<dl class="item-facts">
+<div>
+<dt>Starts</dt>
+<dd>{{ activity.start_datetime|date:"M j, Y" }} · {{ activity.start_datetime|time:"g:i a" }}</dd>
+</div>
+<div>
+<dt>Ends</dt>
+<dd>{{ activity.end_datetime|date:"M j, Y" }} · {{ activity.end_datetime|time:"g:i a" }}</dd>
+</div>
+</dl>{% if activity.address %}<div class="address-directions">
+<p class="item-address">{{ activity.address }}</p>
+<a class="item-text-link" href="https://www.google.com/maps/search/?api=1&amp;query={{ activity.address|urlencode }}" target="_blank" rel="noopener noreferrer">{% include 'project/directions_icon.html' %} Directions</a>
+</div>{% endif %}</section>
+<section class="item-section">
+<h2>Activity details</h2>
+<dl class="item-facts">
+<div>
+<dt>Price</dt>
+<dd class="booking-price-line">${{ activity.price|floatformat:2 }} <span class="booking-status booking-{{ activity.booking_status }}">{{ activity.get_booking_status_display }}</span>
+</dd>
+</div>
+<div>
+<dt>Destination</dt>
+<dd>
+<a href="{% url 'destination' activity.destination.pk %}">{{ activity.destination.location }}</a>
+</dd>
+</div>
+</dl>
+</section>
+</div>{% if activity.website %}<div class="item-booking-link">
+<a class="aa-button" href="{{ activity.website }}" target="_blank" rel="noopener noreferrer">Open website / booking ↗</a>
+</div>{% endif %}{% include 'project/booking_deadlines.html' with item=activity %}<section class="item-notes">
+<h2>Notes</h2>
+<div>{{ activity.notes|default:"No notes added."|linebreaksbr }}</div>
+</section>
+</div>
+{% include 'project/edit_credit.html' with item=activity %}
+{% include 'project/more_adventures.html' %}</main>
 {% endblock %}

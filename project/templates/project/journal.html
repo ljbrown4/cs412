@@ -2,13 +2,6 @@
 
 {% block content %}
 <main class="journal-page">
-    {% if journal.last_edited_by %}
-        <p class="edit-credit">
-            Last edited by
-            {{ journal.last_edited_by.display_name|default:journal.last_edited_by.user.username }}
-            · {{ journal.last_edited_at|date:"M j, Y, g:i a" }}
-        </p>
-    {% endif %}
 
     <div class="journal-location">
         <a href="{% url 'destination' journal.destination.pk %}">
@@ -53,26 +46,43 @@
         {% endif %}
     </header>
 
-    <!-- only the journal text is inside this white box -->
+    <div class="journal-reading-layout">
+    <!-- Reading pane and media share one desktop row. -->
     <article class="journal-entry">
         {{ journal.text|default:"No entry text added yet."|linebreaks }}
     </article>
 
     <!-- media is separate from the entry box -->
-    <section class="journal-media-section">
+    <section class="journal-media-section" data-journal-viewer>
         <div class="journal-media-heading">
             <div>
                 <h2>Photos &amp; videos</h2>
-                <p>Click a photo or video to open it.</p>
+                <p>Select media to browse. Double-click to open its page.</p>
             </div>
 
             {% if can_edit %}
-                <a class="aa-button" href="{% url 'create_media' journal.pk %}">
+                <a class="aa-button" data-quick-form data-quick-title="Add media" href="{% url 'create_media' journal.pk %}">
                     + Add media
                 </a>
             {% endif %}
         </div>
 
+        <div class="journal-carousel" hidden>
+<div class="journal-carousel-controls">
+<button type="button" class="aa-button" data-gallery-back>← Gallery</button>
+<span data-gallery-count>
+</span>
+<a class="aa-button" data-gallery-open>Open media page ↗</a>
+</div>
+<div data-gallery-stage>
+</div>
+<div class="journal-carousel-nav">
+<button type="button" class="aa-button" data-gallery-prev aria-label="Previous media">←</button>
+<p data-gallery-caption>
+</p>
+<button type="button" class="aa-button" data-gallery-next aria-label="Next media">→</button>
+</div>
+</div>
         <div class="journal-gallery">
             {% for m in journal.get_all_media %}
                 <figure class="journal-media-item">
@@ -106,6 +116,7 @@
         </div>
     </section>
 
+    </div>
     {% if more_adventures %}
         <section class="journal-more">
             <div class="journal-media-heading">
@@ -127,5 +138,6 @@
             </div>
         </section>
     {% endif %}
+{% include 'project/edit_credit.html' with item=journal %}
 </main>
 {% endblock %}

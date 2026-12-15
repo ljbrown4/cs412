@@ -1,3 +1,4 @@
+from .travel_helpers import itinerary_map, profile_map, budget_data, flight_information, trip_alerts, geocode_address
 #File: views.py
 # Author: Leigh Brown (ljbrown4@bu.edu), 2/12/2026 + 2/19/2026
 # Description: create the functions necessary to connect to html templates
@@ -7,17 +8,17 @@ from .models import *
 from django.urls import reverse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
-from django.http import Http404, HttpResponseBadRequest
+from django.http import Http404, HttpResponseBadRequest, JsonResponse
 from io import BytesIO
 from django.db import transaction
 from django.db.models import OuterRef, Subquery, Q, Exists
 from .forms import *
-from django.contrib.auth.forms import UserCreationForm
-from django.contrib.auth.mixins import LoginRequiredMixin 
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth import login
-from django.http import HttpRequest, HttpResponse 
+from django.http import HttpResponse
 from django.views import View
 from datetime import date
+from decimal import Decimal
 
 from collections import OrderedDict #looked this up
 from datetime import timedelta #so that the days in between can also be populated
@@ -29,7 +30,7 @@ from django.contrib.auth import views as auth_views
 from django.contrib.auth.tokens import PasswordResetTokenGenerator
 from django.core import signing
 from django.core.mail import send_mail
-from django.core.exceptions import ImproperlyConfigured
+from django.core.exceptions import ImproperlyConfigured, ValidationError, FieldDoesNotExist
 from django.db import IntegrityError
 from django.template.loader import render_to_string
 from django.utils.decorators import method_decorator
@@ -42,42 +43,70 @@ import uuid
 import json
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import models
+from django.core.paginator import Paginator
+from django.utils.formats import localize
+from pathlib import PurePosixPath
+from .export_trip import trip_snapshot, csv_records, safe_csv_cell, trip_spreadsheets
+from .export_calendar import trip_calendar
+from django.core.cache import cache
+from django.utils.text import slugify
+import csv
+import io
+
+def collection_view(request):
+    '''Remember list/gallery separately for each collection page.'''
+    key = 'collection-view:' + request.path
+    selected = request.GET.get('view')
+    if selected in ['gallery', 'list']:
+        request.session[key] = selected
+    return request.session.get(key, 'gallery')
+
 
 # Create your views here.
 def edit_values(item):
-    """get the fields that can appear in the edit log"""
+    '''get the fields that can appear in the edit log'''
     values = {}
 
     for field in item._meta.concrete_fields:
-        if field.primary_key or field.is_relation: continue
-        if isinstance(field, models.FileField): continue
-        if field.name in ['timestamp', 'date_created', 'last_edited_at']: continue
+        if field.primary_key or field.is_relation:
+            continue
+        if isinstance(field, models.FileField):
+            values[field.name] = getattr(item, field.name).name or ''
+            continue
+        if field.name in ['timestamp', 'date_created', 'last_edited_at']:
+            continue
 
         values[field.name] = getattr(item, field.name)
 
     return json.loads(json.dumps(values, cls=DjangoJSONEncoder))
 
 
-def log_edit(item, profile, before):
-    """save only the fields that actually changed"""
-    after = edit_values(item)
-    changed = [field for field in before if before[field] != after.get(field)]
+def log_edit(item, profile, before, action='edited'):
+    '''save only the fields that actually changed'''
+    after = {} if action == 'deleted' else edit_values(item)
+    changed = [field for field in before.keys() | after.keys() if before.get(field) != after.get(field)]
 
-    if not changed: return
+    if not changed:
+        return
 
-    if isinstance(item, Adventure): adventure = item
-    elif isinstance(item, (Destination, PackingItem)): adventure = item.adventure
-    else: adventure = item.destination.adventure
+    if isinstance(item, Adventure):
+        adventure = item
+    elif isinstance(item, (Destination, PackingItem, AdventureTask)):
+        adventure = item.adventure
+    elif isinstance(item, Media):
+        adventure = item.entry.destination.adventure
+    else:
+        adventure = item.destination.adventure
 
-    name = getattr(item, 'title', '') or getattr(item, 'location', '') or getattr(item, 'item', '') or str(item)
+    name = getattr(item, 'title', '') or getattr(item, 'location', '') or getattr(item, 'item', '') or getattr(item, 'task', '') or getattr(item, 'caption', '') or str(item)
 
     AdventureChange.objects.create(
         adventure=adventure, edited_by=profile, editor_name=profile.display_name or profile.user.username,
-        object_type=item._meta.model_name, object_id=item.pk, object_name=name, action='edited',
-        before={field: before[field] for field in changed}, after={field: after[field] for field in changed})
-    
+        object_type=item._meta.model_name, object_id=item.pk, object_name=name, action=action,
+        before={field: before.get(field) for field in sorted(changed)}, after={field: after.get(field) for field in sorted(changed)})
+
 def make_days(start, end, items):
-    """Date navigation includes empty days and events spanning several days."""
+    '''Date navigation includes empty days and events spanning several days.'''
     grouped = OrderedDict()
     day = start
     while day <= end:
@@ -135,38 +164,47 @@ class ConfirmationMixin:
             context['delete_label'] = 'accommodation'
 
         return context
-    
+
 class ProfileRequiredMixin(LoginRequiredMixin):#loginreqmixin sub class
-    """Custom mixin that requires auth and returns user profile as need """
-   
-    def get_profile(self): 
-        """ get profile of current user"""
+    '''Custom mixin that requires auth and returns user profile as need '''
+
+    def get_profile(self):
+        ''' get profile of current user'''
         return get_object_or_404(Profile, user=self.request.user)
-    
+
     def get_login_url(self):
         return reverse('project_login')
-    
+
 
 class AdventureAccessMixin(ProfileRequiredMixin):
-    """check the adventure before displaying or changing its contents"""
+    '''check the adventure before displaying or changing its contents'''
     permission_model = Adventure
     required_role = 'view'
 
     def dispatch(self, request, *args, **kwargs):
-        if not request.user.is_authenticated: return self.handle_no_permission()
+        if not request.user.is_authenticated:
+            return self.handle_no_permission()
         profile = self.get_profile()
         item = get_object_or_404(self.permission_model, pk=kwargs['pk'])
 
-        if isinstance(item, Adventure): adventure = item
-        elif isinstance(item, Destination): adventure = item.adventure
-        elif isinstance(item, PackingItem): adventure = item.adventure
-        elif isinstance(item, Media): adventure = item.entry.destination.adventure
-        else: adventure = item.destination.adventure
+        if isinstance(item, Adventure):
+            adventure = item
+        elif isinstance(item, Destination):
+            adventure = item.adventure
+        elif isinstance(item, PackingItem):
+            adventure = item.adventure
+        elif isinstance(item, Media):
+            adventure = item.entry.destination.adventure
+        else:
+            adventure = item.destination.adventure
 
         role = adventure.get_role(profile)
-        if role is None: raise Http404('Adventure not found.')
-        if self.required_role == 'edit' and role not in ['owner', 'editor']: raise Http404('Adventure not found.')
-        if self.required_role == 'owner' and role != 'owner': raise Http404('Adventure not found.')
+        if role is None:
+            raise Http404('Adventure not found.')
+        if self.required_role == 'edit' and role not in ['owner', 'editor']:
+            raise Http404('Adventure not found.')
+        if self.required_role == 'owner' and role != 'owner':
+            raise Http404('Adventure not found.')
 
         self.access_adventure = adventure
         self.access_role = role
@@ -180,17 +218,18 @@ class AdventureAccessMixin(ProfileRequiredMixin):
         context['can_delete_adventure'] = self.access_role == 'owner'
         context['can_delete'] = self.access_role == 'owner'
         context['membership_adventure'] = self.access_adventure
+        context['trip_alerts'] = trip_alerts(self.access_adventure)
         return context
 
 class EditLogMixin:
-    """record edits made through an update form"""
+    '''record edits made through an update form'''
 
     def form_valid(self, form):
         old = type(form.instance).objects.get(pk=form.instance.pk)
         before = edit_values(old)
         profile = self.get_profile()
 
-        if hasattr(form.instance, 'last_edited_by'):
+        if before != edit_values(form.instance) and hasattr(form.instance, 'last_edited_by'):
             form.instance.last_edited_by = profile
             form.instance.last_edited_at = timezone.now()
 
@@ -204,7 +243,7 @@ class InformationView(ProfileRequiredMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        
+
         profile = self.get_profile()
         #nav
         context['profile'] = profile
@@ -218,7 +257,7 @@ class LogoutConfirmView(LoginRequiredMixin, TemplateView):
     template_name = 'project/logout_modal.html'
 
     def get_login_url(self):
-        return reverse('project_login')    
+        return reverse('project_login')
 
 #profile views
 class ProfileDetailView(ProfileRequiredMixin, DetailView):
@@ -229,10 +268,10 @@ class ProfileDetailView(ProfileRequiredMixin, DetailView):
 
     def get_object(self):
         return self.get_profile()
-    
+
     def get_context_data(self, **kwargs):
         '''return the dict of context variables for use in the template'''
-        
+
         context = super().get_context_data(**kwargs)
 
         # add to ctxt data, used to display page specific nav icons
@@ -245,9 +284,11 @@ class ProfileDetailView(ProfileRequiredMixin, DetailView):
         #add ons for other profile viewing and showcasing completed adventures
         context['viewed_profile'] = profile
         context['is_own_profile'] = True
+        context['travel_map'] = profile_map(profile.get_accessible_adventures())
+        context['travel_stats'] = profile.get_travel_stats(profile.get_accessible_adventures())
         context['previous_adventures'] = profile.get_adventures().filter(isCompleted=True).order_by('-end_date')
         context['accessible_adventure_ids'] = list(profile.get_accessible_adventures().values_list('pk', flat=True))
-        
+
         return context
 
 class OtherProfileDetailView (ProfileRequiredMixin, DetailView):
@@ -260,12 +301,12 @@ class OtherProfileDetailView (ProfileRequiredMixin, DetailView):
 
     def get_context_data(self, **kwargs):
             '''return the dict of context variables for use in the template'''
-            
+
             context = super().get_context_data(**kwargs)
-    
+
             # add to ctxt data, used to display page specific nav icons
             profile = self.get_profile()
-    
+
             context['profile'] = profile
             context['pfp'] = profile.profile_image
             context['back_url'] = reverse('home')
@@ -275,9 +316,11 @@ class OtherProfileDetailView (ProfileRequiredMixin, DetailView):
             viewed_profile = self.object
             adventures = viewed_profile.get_adventures().filter(isCompleted=True).order_by('-end_date')
 
+            context['travel_map'] = profile_map(adventures.filter(pk__in=profile.get_accessible_adventures().values('pk')))
+            context['travel_stats'] = viewed_profile.get_travel_stats(adventures.filter(pk__in=profile.get_accessible_adventures().values('pk')))
             context['previous_adventures'] = adventures
             context['accessible_adventure_ids'] = list(profile.get_accessible_adventures().values_list('pk', flat=True))
-            
+
             return context
 
 
@@ -292,7 +335,7 @@ class UpdateProfileView(ProfileRequiredMixin, UpdateView):
 
     def get_context_data(self, **kwargs):
         '''return the dict of context variables for use in the template'''
-        
+
         context = super().get_context_data(**kwargs)
 
         # add to ctxt data, used to display page specific nav icons
@@ -354,7 +397,7 @@ class CreateProfileView(CreateView):
         '''send new users to the info page for an introduction to adventureArchive'''
         return reverse('information')
 
-    
+
 #adventure views
 class AdventureListView(ProfileRequiredMixin, ListView):
     '''show owned adventures separately from adventures shared with this profile'''
@@ -367,24 +410,35 @@ class AdventureListView(ProfileRequiredMixin, ListView):
         profile = self.get_profile()
         adventures = profile.get_accessible_adventures()
         self.current_scope = self.request.GET.get('scope', 'owned')
-        if self.current_scope not in ['owned', 'shared']: self.current_scope = 'owned'
+        if self.current_scope not in ['owned', 'shared']:
+            self.current_scope = 'owned'
 
-        if self.current_scope == 'shared': adventures = adventures.exclude(profile=profile)
-        else: adventures = adventures.filter(profile=profile)
+        if self.current_scope == 'shared':
+            adventures = adventures.exclude(profile=profile)
+        else:
+            adventures = adventures.filter(profile=profile)
 
         self.current_sort = self.request.GET.get('sort', 'created')
-        if self.current_sort not in ['created', 'start', 'start_d']: self.current_sort = 'created'
+        if self.current_sort not in ['created', 'start', 'start_d']:
+            self.current_sort = 'created'
         self.current_filter = self.request.GET.get('filter', 'all')
-        if self.current_filter not in ['all', 'completed', 'started', 'upcoming']: self.current_filter = 'all'
+        if self.current_filter not in ['all', 'completed', 'started', 'upcoming']:
+            self.current_filter = 'all'
 
         today = date.today()
-        if self.current_filter == 'completed': adventures = adventures.filter(isCompleted=True)
-        elif self.current_filter == 'started': adventures = adventures.filter(start_date__lte=today)
-        elif self.current_filter == 'upcoming': adventures = adventures.filter(start_date__gt=today)
+        if self.current_filter == 'completed':
+            adventures = adventures.filter(isCompleted=True)
+        elif self.current_filter == 'started':
+            adventures = adventures.filter(start_date__lte=today)
+        elif self.current_filter == 'upcoming':
+            adventures = adventures.filter(start_date__gt=today)
 
-        if self.current_sort == 'start': adventures = adventures.order_by('start_date')
-        elif self.current_sort == 'start_d': adventures = adventures.order_by('-start_date')
-        else: adventures = adventures.order_by('-date_created')
+        if self.current_sort == 'start':
+            adventures = adventures.order_by('start_date')
+        elif self.current_sort == 'start_d':
+            adventures = adventures.order_by('-start_date')
+        else:
+            adventures = adventures.order_by('-date_created')
 
         role = AdventureMember.objects.filter(adventure_id=OuterRef('pk'), profile=profile).values('role')[:1]
         members = AdventureMember.objects.filter(adventure_id=OuterRef('pk'))
@@ -409,7 +463,7 @@ class AdventureListView(ProfileRequiredMixin, ListView):
         context['current_scope'] = self.current_scope
         context['current_sort'] = self.current_sort
         context['current_filter'] = self.current_filter
-        view = self.request.GET.get('view', 'gallery')
+        view = collection_view(self.request)
         context['current_view'] = view if view in ['gallery', 'list'] else 'gallery'
         return context
 
@@ -479,12 +533,22 @@ class AdventureDetailView(AdventureAccessMixin, DetailView):
         context['back_url'] = reverse('home')
         context['adventure'] = adventure
         context['profile'] = profile
-        context['pfp'] = profile.profile_image 
-        context['cover'] = adventure.cover_image    
+        context['pfp'] = profile.profile_image
+        context['cover'] = adventure.cover_image
         context['itinerary'] = grouped_itinerary.items()
         context['destinations'] = destinations
         context['expenses'] = expenses
         context['packing'] = packing
+        packing_items = list(packing.order_by('isPacked', 'item_type', 'item'))
+        context['packing_groups'] = [{'value': value, 'label': label, 'items': [item for item in packing_items if item.item_type == value]} for value, label in PackingItem.TYPE_CHOICES]
+        context['packing_total'] = len(packing_items)
+        context['packing_done'] = sum(item.isPacked for item in packing_items)
+        context['packing_percent'] = round(100 * context['packing_done'] / len(packing_items)) if packing_items else 0
+        context['packing_preview'] = packing_items[:6]
+        context['packing_templates'] = PackingTemplate.objects.filter(profile=profile)
+        context['trip_alerts'] = trip_alerts(adventure)
+        context['packing_action'] = reverse('adventure', args=[adventure.pk]) + '?tab=packing'
+
         context['search_icon'] = reverse('search')
 
         context['expense_items'] = itinerary
@@ -500,9 +564,9 @@ class AdventureDetailView(AdventureAccessMixin, DetailView):
             ('journal', 'Journal'),
         ]
 
-        tab = self.request.GET.get('tab', 'itinerary')
+        tab = self.request.GET.get('tab', 'overview')
         if tab not in ['planning', 'overview', 'itinerary', 'destinations', 'expenses', 'packing', 'journal']:
-            tab = 'itinerary'
+            tab = 'overview'
 
         context['planning_notes_form'] = kwargs.get('planning_notes_form', PlanningNotesForm(initial={'notes': adventure.notes}))
         context['planning_task_form'] = kwargs.get('planning_task_form', PlanningTaskForm())
@@ -525,7 +589,7 @@ class AdventureDetailView(AdventureAccessMixin, DetailView):
         context['planning_completed'] = len(completed_tasks)
         context['planning_notes'] = adventure.notes
         context['planning_url'] = reverse('adventure', args=[adventure.pk])
-        
+
         context['can_leave'] = self.access_role in ['editor', 'viewer']
         context['active_tab'] = tab
         if tab == 'journal':
@@ -535,6 +599,9 @@ class AdventureDetailView(AdventureAccessMixin, DetailView):
                 entries_by_destination.setdefault(entry.destination_id, []).append(entry)
             context['journal_groups'] = [{'destination': destination, 'entries': entries_by_destination.get(destination.pk, [])} for destination in destinations]
 
+        context['itinerary_map'] = itinerary_map(itinerary)
+        context['budget_data'] = budget_data(adventure)
+        context.update({'budget': context['budget_data'], 'expense_form': BudgetExpenseForm(), 'target_form': BudgetTargetForm(), 'payment_errors': {}, 'editing_expense': None, 'budget_action': reverse('adventure_budget', args=[adventure.pk])})
         return context
 
     @transaction.atomic
@@ -546,7 +613,8 @@ class AdventureDetailView(AdventureAccessMixin, DetailView):
         action = request.POST.get('action')
 
         if action == 'leave':
-            if role not in ['editor', 'viewer']: raise Http404('Membership not found.')
+            if role not in ['editor', 'viewer']:
+                raise Http404('Membership not found.')
 
             AdventureMember.objects.filter(adventure=adventure, profile=profile).delete()
             AdventureInvitation.objects.filter(
@@ -555,9 +623,22 @@ class AdventureDetailView(AdventureAccessMixin, DetailView):
 
             return redirect('home')
 
-        if role not in ['owner', 'editor']: raise Http404('Adventure not found.')
+        if role not in ['owner', 'editor']:
+            raise Http404('Adventure not found.')
 
         context = {}
+
+        if action == 'set_packed':
+            item_id = request.POST.get('item_id', '')
+            packed = request.POST.get('packed')
+            if not item_id.isdecimal() or packed not in ['yes', 'no']:
+                return HttpResponseBadRequest('Choose an item and packing status.')
+            item = get_object_or_404(PackingItem, pk=item_id, adventure=self.object)
+            before = edit_values(item)
+            item.isPacked = packed == 'yes'
+            item.save(update_fields=['isPacked'])
+            log_edit(item, profile, before)
+            return redirect(reverse('adventure', args=[self.object.pk]) + ('?tab=overview' if request.POST.get('return_tab') == 'overview' else '?tab=packing'))
 
         if action == 'save_notes':
             form = PlanningNotesForm(request.POST)
@@ -577,33 +658,43 @@ class AdventureDetailView(AdventureAccessMixin, DetailView):
             form = PlanningTaskForm(request.POST)
 
             if form.is_valid():
-                AdventureTask.objects.create(adventure=self.object, task=form.cleaned_data['task'])
+                task = AdventureTask.objects.create(adventure=self.object, task=form.cleaned_data['task'])
+                log_edit(task, profile, {}, action='created')
             else:
                 context['planning_task_form'] = form
 
         elif action in ['set_task', 'set_priority', 'delete_task']:
             task_id = request.POST.get('task_id', '')
-            if not task_id.isdecimal(): raise Http404('Task not found.')
+            if not task_id.isdecimal():
+                raise Http404('Task not found.')
 
             task = get_object_or_404(AdventureTask, pk=task_id, adventure=self.object)
 
+            before = edit_values(task)
+
             if action == 'delete_task':
-                if role != 'owner': raise Http404('Task not found.')
+                if role != 'owner':
+                    raise Http404('Task not found.')
+                log_edit(task, profile, before, action='deleted')
                 task.delete()
 
             elif action == 'set_priority':
                 priority = request.POST.get('priority')
-                if priority not in ['yes', 'no']: return HttpResponseBadRequest('Choose a task priority.')
+                if priority not in ['yes', 'no']:
+                    return HttpResponseBadRequest('Choose a task priority.')
 
                 task.isHighPriority = priority == 'yes'
                 task.save(update_fields=['isHighPriority'])
+                log_edit(task, profile, before)
 
             elif action == 'set_task':
                 completed = request.POST.get('completed')
-                if completed not in ['yes', 'no']: return HttpResponseBadRequest('Choose a task status.')
+                if completed not in ['yes', 'no']:
+                    return HttpResponseBadRequest('Choose a task status.')
 
                 task.isCompleted = completed == 'yes'
                 task.save(update_fields=['isCompleted'])
+                log_edit(task, profile, before)
 
         else:
             return HttpResponseBadRequest('Choose a valid action.')
@@ -640,20 +731,19 @@ class UpdateAdventureView(AdventureAccessMixin, EditLogMixin, UpdateView):
         context['profile'] = profile
         context['pfp'] = profile.profile_image
         context['back_url'] = reverse('adventure', args=[adventure.pk])
-        context['adventure'] = adventure   
-        context['search_icon'] = reverse('search') 
+        context['adventure'] = adventure
+        context['search_icon'] = reverse('search')
 
         return context
 
     def get_success_url(self):
         ''' return to profile page upon successful deletion '''
-        #find pk 
-        pk = self.kwargs['pk']
+        #find pk
         #find comm obj
-        adventure = Adventure.objects.get(pk=pk)
+        adventure = self.object
         return reverse('adventure', kwargs={'pk':adventure.pk})
-    
-  
+
+
 class CreateAdventureView(ProfileRequiredMixin, CreateView):
     '''view to handle adventure creation'''
 
@@ -669,7 +759,7 @@ class CreateAdventureView(ProfileRequiredMixin, CreateView):
                 destination = Destination.objects.create(adventure=self.object, location=self.object.title, arrival_date=self.object.start_date, departure_date=self.object.end_date, isCompleted=self.object.isCompleted, cover_image=self.object.cover_image.name)
                 return redirect('destination', pk=destination.pk)
         return redirect('create_destination', pk=self.object.pk)
-    
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         profile = self.get_profile()
@@ -691,8 +781,6 @@ class DeleteAdventureView(ConfirmationMixin, AdventureAccessMixin, DeleteView):
 
     ''' view to handle adventure deletion '''
     model = Adventure
-    template_name = "project/delete_adventure.html"
-
     def get_context_data(self, **kwargs):
         #call super
         context = super().get_context_data(**kwargs)
@@ -708,7 +796,7 @@ class DeleteAdventureView(ConfirmationMixin, AdventureAccessMixin, DeleteView):
         activities = Activity.objects.filter(destination__adventure__pk=pk)
         lodgings = Lodging.objects.filter(destination__adventure__pk=pk)
         entries = JournalEntry.objects.filter(destination__adventure__pk=pk)
-    
+
         #add to context data
         context['adventure'] = adventure
         context['destinations'] = destinations
@@ -718,8 +806,8 @@ class DeleteAdventureView(ConfirmationMixin, AdventureAccessMixin, DeleteView):
         context['entries'] = entries
         context['back_url'] = reverse('adventure', args=[adventure.pk])
         context['profile'] = profile
-        context['pfp'] = profile.profile_image    
-        context['search_icon'] = reverse('search') 
+        context['pfp'] = profile.profile_image
+        context['search_icon'] = reverse('search')
 
         return context
 
@@ -767,7 +855,7 @@ class AdventureDestinationListView(AdventureAccessMixin, ListView):
             destinations = destinations.order_by('-arrival_date')
 
         return destinations
-    
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
 
@@ -779,13 +867,13 @@ class AdventureDestinationListView(AdventureAccessMixin, ListView):
         context['profile'] = profile
         context['adventure'] = adventure
         context['back_url'] = reverse('adventure', args=[adventure.pk]) #back to the adventure page
-        context['current_view'] = self.request.GET.get('view', 'gallery')
+        context['current_view'] = collection_view(self.request)
         context['current_filter'] = self.request.GET.get('filter', 'all')
         context['current_sort'] = self.request.GET.get('sort', 'created')
         context['search_icon'] = reverse('search')
 
         return context
-    
+
 #all adventures
 class DestinationListView(ProfileRequiredMixin, ListView):
     '''show destinations in owned or shared adventures'''
@@ -854,7 +942,7 @@ class DestinationListView(ProfileRequiredMixin, ListView):
 
         profile = self.get_profile()
         accessible = Destination.objects.filter(adventure__in=profile.get_accessible_adventures())
-        view = self.request.GET.get('view', 'gallery')
+        view = collection_view(self.request)
 
         context['profile'] = profile
         context['pfp'] = profile.profile_image
@@ -874,7 +962,7 @@ class DestinationListView(ProfileRequiredMixin, ListView):
         context['adventures'] = self.adventures.order_by('title')
 
         return context
-    
+
 class DestinationDetailView(AdventureAccessMixin, DetailView):
     permission_model = Destination
     required_role = 'view'
@@ -975,6 +1063,7 @@ class DestinationDetailView(AdventureAccessMixin, DetailView):
         context['planning_url'] = reverse('destination', args=[destination.pk])
         context['active_tab'] = tab
 
+        context['itinerary_map'] = itinerary_map(itinerary)
         return context
 
     @transaction.atomic
@@ -985,7 +1074,8 @@ class DestinationDetailView(AdventureAccessMixin, DetailView):
         role = adventure.get_role(profile)
         action = request.POST.get('action')
 
-        if role not in ['owner', 'editor']: raise Http404('Adventure not found.')
+        if role not in ['owner', 'editor']:
+            raise Http404('Adventure not found.')
 
         context = {}
 
@@ -1007,33 +1097,43 @@ class DestinationDetailView(AdventureAccessMixin, DetailView):
             form = PlanningTaskForm(request.POST)
 
             if form.is_valid():
-                DestinationTask.objects.create(destination=self.object, task=form.cleaned_data['task'])
+                task = DestinationTask.objects.create(destination=self.object, task=form.cleaned_data['task'])
+                log_edit(task, profile, {}, action='created')
             else:
                 context['planning_task_form'] = form
 
         elif action in ['set_task', 'set_priority', 'delete_task']:
             task_id = request.POST.get('task_id', '')
-            if not task_id.isdecimal(): raise Http404('Task not found.')
+            if not task_id.isdecimal():
+                raise Http404('Task not found.')
 
             task = get_object_or_404(DestinationTask, pk=task_id, destination=self.object)
 
+            before = edit_values(task)
+
             if action == 'delete_task':
-                if role != 'owner': raise Http404('Task not found.')
+                if role != 'owner':
+                    raise Http404('Task not found.')
+                log_edit(task, profile, before, action='deleted')
                 task.delete()
 
             elif action == 'set_priority':
                 priority = request.POST.get('priority')
-                if priority not in ['yes', 'no']: return HttpResponseBadRequest('Choose a task priority.')
+                if priority not in ['yes', 'no']:
+                    return HttpResponseBadRequest('Choose a task priority.')
 
                 task.isHighPriority = priority == 'yes'
                 task.save(update_fields=['isHighPriority'])
+                log_edit(task, profile, before)
 
             elif action == 'set_task':
                 completed = request.POST.get('completed')
-                if completed not in ['yes', 'no']: return HttpResponseBadRequest('Choose a task status.')
+                if completed not in ['yes', 'no']:
+                    return HttpResponseBadRequest('Choose a task status.')
 
                 task.isCompleted = completed == 'yes'
                 task.save(update_fields=['isCompleted'])
+                log_edit(task, profile, before)
 
         else:
             return HttpResponseBadRequest('Choose a valid action.')
@@ -1100,13 +1200,12 @@ class UpdateDestinationView(AdventureAccessMixin, EditLogMixin, UpdateView):
 
     def get_success_url(self):
         ''' return to profile page upon successful deletion '''
-        #find pk 
-        pk = self.kwargs['pk']
+        #find pk
         #find comm obj
-        destination = Destination.objects.get(pk=pk)
+        destination = self.object
         return reverse('destination', kwargs={'pk':destination.pk})
-    
-  
+
+
 class CreateDestinationView(AdventureAccessMixin, CreateView):
     permission_model = Adventure
     required_role = 'edit'
@@ -1122,7 +1221,7 @@ class CreateDestinationView(AdventureAccessMixin, CreateView):
 
         arrival = form.cleaned_data.get('arrival_date')
         departure = form.cleaned_data.get('departure_date')
-        
+
         #ensure that date of destination is within the dates of its associated adventure
         if arrival and arrival < adventure.start_date:
             form.add_error('arrival_date', "Arrival date cannot be before the adventure start date.")
@@ -1159,8 +1258,6 @@ class DeleteDestinationView(ConfirmationMixin, AdventureAccessMixin, DeleteView)
 
     ''' view to handle destination deletion '''
     model = Destination
-    template_name = "project/delete_destination.html"
-
     def get_context_data(self, **kwargs):
         #call super
         context = super().get_context_data(**kwargs)
@@ -1174,7 +1271,7 @@ class DeleteDestinationView(ConfirmationMixin, AdventureAccessMixin, DeleteView)
         activities = Activity.objects.filter(destination__pk=pk)
         lodgings = Lodging.objects.filter(destination__pk=pk)
         entries = JournalEntry.objects.filter(destination__pk=pk)
-    
+
         #add to context data
         profile = self.get_profile()
 
@@ -1185,15 +1282,14 @@ class DeleteDestinationView(ConfirmationMixin, AdventureAccessMixin, DeleteView)
         context['activities'] = activities
         context['lodgings'] = lodgings
         context['entries'] = entries
-        context['back_url'] = reverse('destination', args=[destination.pk])   
-        context['search_icon'] = reverse('search')  
+        context['back_url'] = reverse('destination', args=[destination.pk])
+        context['search_icon'] = reverse('search')
 
         return context
 
     def get_success_url(self):
         ''' return to home page upon successful deletion'''
-        pk = self.kwargs['pk']
-        destination = Destination.objects.get(pk=pk)
+        destination = self.object
         return reverse('adventure', args=[destination.adventure.pk])
 
 #journal views
@@ -1214,7 +1310,7 @@ class DestinationJournalListView(AdventureAccessMixin, ListView):
         journals = destination.get_entries()
 
         return journals
-    
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
 
@@ -1228,11 +1324,11 @@ class DestinationJournalListView(AdventureAccessMixin, ListView):
         context['profile'] = profile
         context['destination'] = destination
         context['back_url'] = reverse('destination', args=[destination.pk]) #back to the destination page
-        context['current_view'] = self.request.GET.get('view', 'gallery')
+        context['current_view'] = collection_view(self.request)
         context['search_icon'] = reverse('search')
         return context
 
-#ALL ENTRIES   
+#ALL ENTRIES
 class JournalListView(ProfileRequiredMixin, ListView):
     '''group journals by adventure ownership'''
 
@@ -1279,7 +1375,7 @@ class JournalListView(ProfileRequiredMixin, ListView):
 
         profile = self.get_profile()
         accessible = JournalEntry.objects.filter(destination__adventure__in=profile.get_accessible_adventures())
-        view = self.request.GET.get('view', 'gallery')
+        view = collection_view(self.request)
 
         context['profile'] = profile
         context['pfp'] = profile.profile_image
@@ -1298,7 +1394,7 @@ class JournalListView(ProfileRequiredMixin, ListView):
         context['destinations'] = self.destinations.select_related('adventure').order_by('location')
 
         return context
-    
+
 class JournalDetailView(AdventureAccessMixin, DetailView):
     permission_model = JournalEntry
     required_role = 'view'
@@ -1320,15 +1416,15 @@ class JournalDetailView(AdventureAccessMixin, DetailView):
         context['pfp'] = profile.profile_image
         context['journal'] = journal
         context['back_url'] = reverse('destination', args=[journal.destination.pk])
-        context['pfp'] = profile.profile_image  
-        context['search_icon'] = reverse('search') 
+        context['pfp'] = profile.profile_image
+        context['search_icon'] = reverse('search')
 
         adventure = journal.destination.adventure
         context['adventure'] = adventure
-        context['more_adventures'] = profile.get_accessible_adventures().exclude(pk=adventure.pk)[:3]  
+        context['more_adventures'] = profile.get_accessible_adventures().exclude(pk=adventure.pk)[:3]
 
-        return context   
-    
+        return context
+
 class UpdateJournalView(AdventureAccessMixin, EditLogMixin, UpdateView):
     permission_model = JournalEntry
     required_role = 'edit'
@@ -1366,13 +1462,12 @@ class UpdateJournalView(AdventureAccessMixin, EditLogMixin, UpdateView):
 
     def get_success_url(self):
         ''' return to profile page upon successful deletion '''
-        #find pk 
-        pk = self.kwargs['pk']
+        #find pk
         #find comm obj
-        journal = JournalEntry.objects.get(pk=pk)
+        journal = self.object
         return reverse('journal', kwargs={'pk':journal.pk})
-    
-  
+
+
 class CreateJournalView(AdventureAccessMixin, CreateView):
     permission_model = Destination
     required_role = 'edit'
@@ -1423,8 +1518,6 @@ class DeleteJournalView(ConfirmationMixin, AdventureAccessMixin, DeleteView):
 
     ''' view to handle journal deletion '''
     model = JournalEntry
-    template_name = "project/delete_journal.html"
-
     def get_context_data(self, **kwargs):
         #call super
         context = super().get_context_data(**kwargs)
@@ -1434,7 +1527,7 @@ class DeleteJournalView(ConfirmationMixin, AdventureAccessMixin, DeleteView):
 
         #find comm obj
         journal = JournalEntry.objects.get(pk=pk)
-    
+
         #add to context data
         profile = self.get_profile()
 
@@ -1442,14 +1535,13 @@ class DeleteJournalView(ConfirmationMixin, AdventureAccessMixin, DeleteView):
         context['profile'] = profile
         context['journal'] = journal
         context['back_url'] = reverse('destination', args=[journal.destination.pk])
-        context['search_icon'] = reverse('search')     
+        context['search_icon'] = reverse('search')
 
         return context
 
     def get_success_url(self):
         ''' return to destination page upon successful deletion'''
-        pk = self.kwargs['pk']
-        journal = JournalEntry.objects.get(pk=pk)
+        journal = self.object
         return reverse('destination', args=[journal.destination.pk])
 
 #media views
@@ -1473,11 +1565,11 @@ class MediaDetailView(AdventureAccessMixin, DetailView):
         context['profile'] = profile
         context['media'] = media
         context['back_url'] = reverse('journal', args=[media.entry.pk])
-        context['pfp'] = profile.profile_image   
-        context['search_icon'] = reverse('search')  
+        context['pfp'] = profile.profile_image
+        context['search_icon'] = reverse('search')
 
         return context
-    
+
 class CreateMediaView(AdventureAccessMixin, CreateView):
     permission_model = JournalEntry
     required_role = 'edit'
@@ -1522,8 +1614,6 @@ class DeleteMediaView(ConfirmationMixin, AdventureAccessMixin, DeleteView):
 
     ''' view to handle media deletion '''
     model = Media
-    template_name = "project/delete_media.html"
-
     def get_context_data(self, **kwargs):
         #call super
         context = super().get_context_data(**kwargs)
@@ -1534,25 +1624,24 @@ class DeleteMediaView(ConfirmationMixin, AdventureAccessMixin, DeleteView):
         #find comm obj
         media = Media.objects.get(pk=pk)
         journal = media.entry
-    
+
         #add to context data
         profile = self.get_profile()
 
         context['pfp'] = profile.profile_image
         context['profile'] = profile
         context['media'] = media
-        context['back_url'] = reverse('journal', args=[journal.pk])  
-        context['search_icon'] = reverse('search')   
+        context['back_url'] = reverse('journal', args=[journal.pk])
+        context['search_icon'] = reverse('search')
 
         return context
 
     def get_success_url(self):
         ''' return to journal page upon successful deletion'''
-        pk = self.kwargs['pk']
-        media = Media.objects.get(pk=pk)
+        media = self.object
         journal = media.entry
         return reverse('journal', args=[journal.pk])
-    
+
 #transportation views
 class TransportationListView(AdventureAccessMixin, ListView):
     permission_model = Destination
@@ -1622,12 +1711,12 @@ class TransportationListView(AdventureAccessMixin, ListView):
         context['destination'] = destination
         context['transportations'] = transportations
         context['back_url'] = reverse('destination', args=[destination.pk])
-        context['current_view'] = self.request.GET.get('view', 'gallery')
+        context['current_view'] = collection_view(self.request)
         context['current_filter'] = self.request.GET.get('filter', 'all')
         context['search_icon'] = reverse('search')
 
         return context
-    
+
 class TransportationDetailView(AdventureAccessMixin, DetailView):
     permission_model = Transportation
     required_role = 'view'
@@ -1685,7 +1774,7 @@ class CreateTransportationView(AdventureAccessMixin, CreateView):
         form.instance.destination = destination
         form.instance.last_edited_by = self.get_profile()
         return super().form_valid(form)
-    
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
 
@@ -1705,7 +1794,7 @@ class CreateTransportationView(AdventureAccessMixin, CreateView):
         pk = self.kwargs['pk']
         destination = Destination.objects.get(pk=pk)
         return reverse('destination', args=[destination.pk])
- 
+
 class UpdateTransportationView(AdventureAccessMixin, EditLogMixin, UpdateView):
     permission_model = Transportation
     required_role = 'edit'
@@ -1752,10 +1841,9 @@ class UpdateTransportationView(AdventureAccessMixin, EditLogMixin, UpdateView):
         return context
 
     def get_success_url(self):
-        pk = self.kwargs['pk']
-        transportation = Transportation.objects.get(pk=pk)
+        transportation = self.object
         return reverse('transportation', kwargs={'pk': transportation.pk})
-    
+
 class DeleteTransportationView(ConfirmationMixin, AdventureAccessMixin, DeleteView):
     permission_model = Transportation
     required_role = 'owner'
@@ -1763,8 +1851,6 @@ class DeleteTransportationView(ConfirmationMixin, AdventureAccessMixin, DeleteVi
     '''view to handle transportation deletion'''
 
     model = Transportation
-    template_name = 'project/delete_transportation.html'
-
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
 
@@ -1781,8 +1867,7 @@ class DeleteTransportationView(ConfirmationMixin, AdventureAccessMixin, DeleteVi
         return context
 
     def get_success_url(self):
-        pk = self.kwargs['pk']
-        transportation = Transportation.objects.get(pk=pk)
+        transportation = self.object
         return reverse('destination', args=[transportation.destination.pk])
 
 #lodging views
@@ -1837,11 +1922,11 @@ class LodgingListView(AdventureAccessMixin, ListView):
         context['destination'] = destination
         context['lodgings'] = lodgings
         context['back_url'] = reverse('destination', args=[destination.pk])
-        context['current_view'] = self.request.GET.get('view', 'gallery')
+        context['current_view'] = collection_view(self.request)
         context['search_icon'] = reverse('search')
 
         return context
-    
+
 class LodgingDetailView(AdventureAccessMixin, DetailView):
     permission_model = Lodging
     required_role = 'view'
@@ -1899,7 +1984,7 @@ class CreateLodgingView(AdventureAccessMixin, CreateView):
         form.instance.destination = destination
         form.instance.last_edited_by = self.get_profile()
         return super().form_valid(form)
-    
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
 
@@ -1966,10 +2051,9 @@ class UpdateLodgingView(AdventureAccessMixin, EditLogMixin, UpdateView):
         return context
 
     def get_success_url(self):
-        pk = self.kwargs['pk']
-        lodging = Lodging.objects.get(pk=pk)
+        lodging = self.object
         return reverse('lodging', kwargs={'pk': lodging.pk})
-    
+
 class DeleteLodgingView(ConfirmationMixin, AdventureAccessMixin, DeleteView):
     permission_model = Lodging
     required_role = 'owner'
@@ -1977,8 +2061,6 @@ class DeleteLodgingView(ConfirmationMixin, AdventureAccessMixin, DeleteView):
     '''view to handle lodging deletion'''
 
     model = Lodging
-    template_name = 'project/delete_lodging.html'
-
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
 
@@ -1995,8 +2077,7 @@ class DeleteLodgingView(ConfirmationMixin, AdventureAccessMixin, DeleteView):
         return context
 
     def get_success_url(self):
-        pk = self.kwargs['pk']
-        lodging = Lodging.objects.get(pk=pk)
+        lodging = self.object
         return reverse('destination', args=[lodging.destination.pk])
 
 #activity views
@@ -2054,11 +2135,11 @@ class ActivityListView(AdventureAccessMixin, ListView):
         context['destination'] = destination
         context['activities'] = activities
         context['back_url'] = reverse('destination', args=[destination.pk])
-        context['current_view'] = self.request.GET.get('view', 'gallery')
+        context['current_view'] = collection_view(self.request)
         context['search_icon'] = reverse('search')
 
         return context
-    
+
 class ActivityDetailView(AdventureAccessMixin, DetailView):
     permission_model = Activity
     required_role = 'view'
@@ -2115,7 +2196,7 @@ class CreateActivityView(AdventureAccessMixin, CreateView):
         form.instance.destination = destination
         form.instance.last_edited_by = self.get_profile()
         return super().form_valid(form)
-    
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
 
@@ -2135,7 +2216,7 @@ class CreateActivityView(AdventureAccessMixin, CreateView):
         pk = self.kwargs['pk']
         destination = Destination.objects.get(pk=pk)
         return reverse('destination', args=[destination.pk])
-  
+
 class UpdateActivityView(AdventureAccessMixin, EditLogMixin, UpdateView):
     permission_model = Activity
     required_role = 'edit'
@@ -2182,10 +2263,9 @@ class UpdateActivityView(AdventureAccessMixin, EditLogMixin, UpdateView):
         return context
 
     def get_success_url(self):
-        pk = self.kwargs['pk']
-        activity = Activity.objects.get(pk=pk)
+        activity = self.object
         return reverse('activity', kwargs={'pk': activity.pk})
-    
+
 class DeleteActivityView(ConfirmationMixin, AdventureAccessMixin, DeleteView):
     permission_model = Activity
     required_role = 'owner'
@@ -2193,8 +2273,6 @@ class DeleteActivityView(ConfirmationMixin, AdventureAccessMixin, DeleteView):
     '''view to handle activity deletion'''
 
     model = Activity
-    template_name = 'project/delete_activity.html'
-
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
 
@@ -2211,10 +2289,9 @@ class DeleteActivityView(ConfirmationMixin, AdventureAccessMixin, DeleteView):
         return context
 
     def get_success_url(self):
-        pk = self.kwargs['pk']
-        activity = Activity.objects.get(pk=pk)
+        activity = self.object
         return reverse('destination', args=[activity.destination.pk])
-    
+
 #packing views
 class PackingListView(AdventureAccessMixin, ListView):
     permission_model = Adventure
@@ -2227,38 +2304,40 @@ class PackingListView(AdventureAccessMixin, ListView):
     context_object_name = 'packing'
 
     def get_queryset(self):
-        pk = self.kwargs['pk']
-        adventure = Adventure.objects.get(pk=pk)
-        packing = adventure.get_all_packing_list()
-
-        #filters
-        filter_by = self.request.GET.get('filter', 'all')
-        #filter by item type
-        if filter_by == 'clothing':
-           packing = packing.filter(item_type='clothing')
-        elif filter_by == 'toiletries':
-            packing = packing.filter(item_type='toiletries')
-        elif filter_by == 'miscellaneous':
-            packing = packing.filter(item_type='miscellaneous')
-        elif filter_by == 'electronics':
-            packing = packing.filter(item_type='electronics')
-        elif filter_by == 'beauty':
-            packing = packing.filter(item_type='beauty')
-        elif filter_by == 'health + self care':
-            packing = packing.filter(item_type='health + self care')
-        elif filter_by == 'trip specific':
-            packing = packing.filter(item_type='trip specific')
-        elif filter_by == 'other':
-            packing = packing.filter(item_type='other')
-
-        # filter by packed or unpacked
-        if filter_by == 'packed':
+        '''filter the packing checklist by status, category, or item name'''
+        packing = self.access_adventure.get_all_packing_list()
+        value = self.request.GET.get('filter', 'all')
+        category = self.request.GET.get('category', 'all')
+        query = self.request.GET.get('q', '').strip()[:100]
+        if value == 'packed':
             packing = packing.filter(isPacked=True)
-        elif filter_by == 'unpacked':
+        elif value == 'unpacked':
             packing = packing.filter(isPacked=False)
+        elif value in dict(PackingItem.TYPE_CHOICES):
+            packing = packing.filter(item_type=value)
+        if category in dict(PackingItem.TYPE_CHOICES):
+            packing = packing.filter(item_type=category)
+        if query:
+            packing = packing.filter(item__icontains=query)
+        return packing.order_by('isPacked', 'item_type', 'item')
 
-        return packing
-    
+    def post(self, request, *args, **kwargs):
+        '''editors can mark one item packed without opening its edit page'''
+        profile = self.get_profile()
+        adventure = self.access_adventure
+        if not adventure.can_edit(profile):
+            raise Http404('Adventure not found.')
+        item_id = request.POST.get('item_id', '')
+        packed = request.POST.get('packed')
+        if not item_id.isdecimal() or packed not in ['yes', 'no']:
+            return HttpResponseBadRequest('Choose an item and packing status.')
+        item = get_object_or_404(PackingItem, pk=item_id, adventure=adventure)
+        before = edit_values(item)
+        item.isPacked = packed == 'yes'
+        item.save(update_fields=['isPacked'])
+        log_edit(item, profile, before)
+        return redirect(request.get_full_path())
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
 
@@ -2270,12 +2349,23 @@ class PackingListView(AdventureAccessMixin, ListView):
         context['pfp'] = profile.profile_image
         context['adventure'] = adventure
         context['back_url'] = reverse('adventure', args=[adventure.pk]) #back to the adventure page
-        context['current_view'] = self.request.GET.get('view', 'gallery')
+        context['current_view'] = collection_view(self.request)
         context['current_filter'] = self.request.GET.get('filter', 'all')
         context['search_icon'] = reverse('search')
 
+        all_items = list(adventure.get_all_packing_list())
+        visible = list(context['packing'])
+        context['packing_groups'] = [{'value': value, 'label': label, 'items': [item for item in visible if item.item_type == value]} for value, label in PackingItem.TYPE_CHOICES]
+        context['packing_total'] = len(all_items)
+        context['packing_done'] = sum(item.isPacked for item in all_items)
+        context['packing_percent'] = round(100 * context['packing_done'] / len(all_items)) if all_items else 0
+        context['packing_templates'] = PackingTemplate.objects.filter(profile=profile)
+        context['packing_action'] = self.request.get_full_path()
+        context['category_choices'] = PackingItem.TYPE_CHOICES
+        context['current_category'] = self.request.GET.get('category', 'all')
+        context['packing_query'] = self.request.GET.get('q', '')[:100]
         return context
-    
+
 class PackingDetailView(AdventureAccessMixin, DetailView):
     permission_model = PackingItem
     required_role = 'view'
@@ -2335,13 +2425,12 @@ class UpdatePackingView(AdventureAccessMixin, EditLogMixin, UpdateView):
 
     def get_success_url(self):
         ''' return to packing page upon successful deletion '''
-        #find pk 
-        pk = self.kwargs['pk']
+        #find pk
         #find comm obj
-        item = PackingItem.objects.get(pk=pk)
+        item = self.object
         return reverse('packing_item', kwargs={'pk':item.pk})
-    
-  
+
+
 class CreatePackingView(AdventureAccessMixin, CreateView):
     permission_model = Adventure
     required_role = 'edit'
@@ -2351,13 +2440,20 @@ class CreatePackingView(AdventureAccessMixin, CreateView):
     form_class = CreatePackingForm
     template_name = 'project/create_item.html'
 
+    def get_initial(self):
+        initial = super().get_initial()
+        category = self.request.GET.get('category', '')
+        if category in dict(PackingItem.TYPE_CHOICES):
+            initial['item_type'] = category
+        return initial
+
     def form_valid(self,form):
         pk = self.kwargs['pk']
         adventure = Adventure.objects.get(pk=pk)
 
         form.instance.adventure = adventure
-        return super().form_valid(form) 
-    
+        return super().form_valid(form)
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
 
@@ -2367,7 +2463,7 @@ class CreatePackingView(AdventureAccessMixin, CreateView):
 
         context['pfp'] = profile.profile_image
         context['profile'] = profile
-        context['back_url'] = reverse('adventure', args=[adventure.pk])
+        context['back_url'] = reverse('adventure', args=[adventure.pk]) + '?tab=packing'
         context['search_icon'] = reverse('search')
         context['adventure'] = adventure
 
@@ -2376,7 +2472,7 @@ class CreatePackingView(AdventureAccessMixin, CreateView):
     def get_success_url(self):
         pk = self.kwargs['pk']
         adventure = Adventure.objects.get(pk=pk)
-        return reverse('adventure', args=[adventure.pk])
+        return reverse('adventure', args=[adventure.pk]) + '?tab=packing'
 
 class DeletePackingView(ConfirmationMixin, AdventureAccessMixin, DeleteView):
     permission_model = PackingItem
@@ -2384,8 +2480,6 @@ class DeletePackingView(ConfirmationMixin, AdventureAccessMixin, DeleteView):
 
     ''' view to handle packing deletion '''
     model = PackingItem
-    template_name = "project/delete_item.html"
-
     def get_context_data(self, **kwargs):
         #call super
         context = super().get_context_data(**kwargs)
@@ -2395,7 +2489,7 @@ class DeletePackingView(ConfirmationMixin, AdventureAccessMixin, DeleteView):
 
         #find comm obj
         item = PackingItem.objects.get(pk=pk)
-    
+
         #add to context data
         profile = self.get_profile()
 
@@ -2403,18 +2497,17 @@ class DeletePackingView(ConfirmationMixin, AdventureAccessMixin, DeleteView):
         context['profile'] = profile
         context['item'] = item
         context['search_icon'] = reverse('search')
-        context['back_url'] = reverse('adventure', args=[item.adventure.pk])     
+        context['back_url'] = reverse('adventure', args=[item.adventure.pk])
 
         return context
 
     def get_success_url(self):
         ''' return to adventure page upon successful deletion'''
-        pk = self.kwargs['pk']
-        packing = PackingItem.objects.get(pk=pk)
+        packing = self.object
         return reverse('adventure', args=[packing.adventure.pk])
-    
 
-#search view 
+
+#search view
 class SearchView(ProfileRequiredMixin, ListView):
     '''search owned/shared content this profile is allowed to access'''
 
@@ -2422,15 +2515,19 @@ class SearchView(ProfileRequiredMixin, ListView):
     context_object_name = 'destinations'
 
     def dispatch(self, request, *args, **kwargs):
-        if not request.user.is_authenticated: return self.handle_no_permission()
+        if not request.user.is_authenticated:
+            return self.handle_no_permission()
         self.profile = self.get_profile()
         self.results = request.GET.get('results', '').strip()
         self.current_scope = request.GET.get('scope', 'all')
-        if self.current_scope not in ['all', 'owned', 'shared']: self.current_scope = 'all'
+        if self.current_scope not in ['all', 'owned', 'shared']:
+            self.current_scope = 'all'
 
         self.adventures = self.profile.get_accessible_adventures()
-        if self.current_scope == 'owned': self.adventures = self.adventures.filter(profile=self.profile)
-        elif self.current_scope == 'shared': self.adventures = self.adventures.exclude(profile=self.profile)
+        if self.current_scope == 'owned':
+            self.adventures = self.adventures.filter(profile=self.profile)
+        elif self.current_scope == 'shared':
+            self.adventures = self.adventures.exclude(profile=self.profile)
 
         if not self.results:
             context = {'profile': self.profile, 'pfp': self.profile.profile_image, 'back_url': reverse('home'), 'search_icon': reverse('search'), 'current_scope': self.current_scope, 'results': self.results}
@@ -2493,6 +2590,8 @@ class PrintItineraryView(AdventureAccessMixin, TemplateView):
 
         context['adventure'] = adventure
         context['itinerary'] = grouped_itinerary
+        context['trip_packet'] = trip_snapshot(adventure)
+        context['print_sections'] = [{'key':key,'label':label} for key,label in [('destinations','Destinations'),('planning','Planning'),('itinerary','Itinerary / bookings'),('budget','Budget'),('packing','Packing'),('journals','Journals')]]
         context['profile'] = profile
         context['pfp'] = profile.profile_image
         context['back_url'] = reverse('adventure', args=[adventure.pk])
@@ -2548,7 +2647,8 @@ class ConnectProfileView(ProfileRequiredMixin, TemplateView):
     def post(self, request, *args, **kwargs):
         profile = self.get_profile()
         shared = self.get_shared_profile()
-        if profile.pk == shared.pk: return HttpResponseBadRequest('You cannot add yourself.')
+        if profile.pk == shared.pk:
+            return HttpResponseBadRequest('You cannot add yourself.')
         # Lock the pair in a consistent order for requests sent simultaneously.
         list(Profile.objects.select_for_update().filter(pk__in=[profile.pk, shared.pk]).order_by('pk'))
         connection, created = FriendRequest.objects.get_or_create(pair_key=FriendRequest.get_pair_key(profile, shared), defaults={'from_profile': profile, 'to_profile': shared})
@@ -2578,7 +2678,8 @@ class FriendsView(ProfileRequiredMixin, TemplateView):
     def post(self, request, *args, **kwargs):
         profile = self.get_profile()
         request_id = request.POST.get('request_id', '')
-        if not request_id.isdecimal(): raise Http404('Request not found.')
+        if not request_id.isdecimal():
+            raise Http404('Request not found.')
         connection = get_object_or_404(FriendRequest.objects.filter(Q(from_profile=profile) | Q(to_profile=profile)), pk=request_id)
         list(Profile.objects.select_for_update().filter(pk__in=[connection.from_profile_id, connection.to_profile_id]).order_by('pk'))
         connection = FriendRequest.objects.select_for_update().get(pk=connection.pk)
@@ -2597,7 +2698,7 @@ class FriendsView(ProfileRequiredMixin, TemplateView):
         return redirect('friends')
 
 class AdventureMembersView(AdventureAccessMixin, TemplateView):
-    """owner manages members and sends invitations to accepted friends"""
+    '''owner manages members and sends invitations to accepted friends'''
     template_name = 'project/adventure_members.html'
     permission_model = Adventure
     required_role = 'owner'
@@ -2643,7 +2744,8 @@ class AdventureMembersView(AdventureAccessMixin, TemplateView):
 
         if action == 'cancel_invitation':
             invitation_id = request.POST.get('invitation_id', '')
-            if not invitation_id.isdecimal(): raise Http404('Invitation not found.')
+            if not invitation_id.isdecimal():
+                raise Http404('Invitation not found.')
             invitation = get_object_or_404(AdventureInvitation, pk=invitation_id, adventure=adventure, status='pending')
             invitation.status = 'cancelled'
             invitation.save(update_fields=['status', 'updated_at'])
@@ -2651,12 +2753,15 @@ class AdventureMembersView(AdventureAccessMixin, TemplateView):
 
         if action in ['update', 'remove']:
             member_id = request.POST.get('member_id', '')
-            if not member_id.isdecimal(): raise Http404('Member not found.')
+            if not member_id.isdecimal():
+                raise Http404('Member not found.')
             member = get_object_or_404(AdventureMember, pk=member_id, adventure=adventure)
-            if action == 'remove': member.delete()
+            if action == 'remove':
+                member.delete()
             else:
                 role = request.POST.get('role')
-                if role not in ['viewer', 'editor']: return HttpResponseBadRequest('Choose viewer or editor.')
+                if role not in ['viewer', 'editor']:
+                    return HttpResponseBadRequest('Choose viewer or editor.')
                 member.role = role
                 member.save(update_fields=['role'])
             return redirect('adventure_members', pk=adventure.pk)
@@ -2678,19 +2783,22 @@ class AdventureInvitationsView(ProfileRequiredMixin, TemplateView):
     def post(self, request, *args, **kwargs):
         profile = self.get_profile()
         invitation_id = request.POST.get('invitation_id', '')
-        if not invitation_id.isdecimal(): raise Http404('Invitation not found.')
+        if not invitation_id.isdecimal():
+            raise Http404('Invitation not found.')
         invitation = get_object_or_404(AdventureInvitation, pk=invitation_id, to_profile=profile)
         adventure = Adventure.objects.select_for_update().get(pk=invitation.adventure_id)
         invitation = get_object_or_404(AdventureInvitation.objects.select_for_update(), pk=invitation.pk, to_profile=profile, status='pending')
         action = request.POST.get('action')
-        if action not in ['accept', 'decline']: return HttpResponseBadRequest('Choose accept or decline.')
+        if action not in ['accept', 'decline']:
+            return HttpResponseBadRequest('Choose accept or decline.')
 
         if action == 'accept':
             if invitation.invited_by_id != adventure.profile_id or not profile.get_friends().filter(pk=adventure.profile_id).exists():
                 invitation.status = 'cancelled'
                 invitation.save(update_fields=['status', 'updated_at'])
                 return HttpResponseBadRequest('This invitation is no longer valid.')
-            if invitation.role not in ['viewer', 'editor']: return HttpResponseBadRequest('Invalid invitation role.')
+            if invitation.role not in ['viewer', 'editor']:
+                return HttpResponseBadRequest('Invalid invitation role.')
             if profile.pk != adventure.profile_id:
                 AdventureMember.objects.get_or_create(adventure=adventure, profile=profile, defaults={'role': invitation.role})
             invitation.status = 'accepted'
@@ -2774,11 +2882,13 @@ class RecoveryEmailView(ProfileRequiredMixin, TemplateView):
             profile.save(update_fields=['pending_email', 'email_token'])
             messages.info(request, 'Pending email verification cancelled.')
         elif action == 'resend':
-            if not profile.pending_email: return HttpResponseBadRequest('There is no pending email to verify.')
+            if not profile.pending_email:
+                return HttpResponseBadRequest('There is no pending email to verify.')
             queue_verification_email(request, profile)
         elif action == 'save':
             form = RecoveryEmailForm(request.POST, profile=profile)
-            if not form.is_valid(): return self.render_to_response(self.get_context_data(form=form), status=400)
+            if not form.is_valid():
+                return self.render_to_response(self.get_context_data(form=form), status=400)
             email = form.cleaned_data['email']
             if email == profile.recovery_email:
                 form.add_error('email', 'This email is already verified.')
@@ -2789,7 +2899,8 @@ class RecoveryEmailView(ProfileRequiredMixin, TemplateView):
                 # Keep the send cooldown when changing a pending address.
                 profile.save(update_fields=['pending_email', 'email_token'])
             queue_verification_email(request, profile)
-        else: return HttpResponseBadRequest('Choose a valid action.')
+        else:
+            return HttpResponseBadRequest('Choose a valid action.')
         return redirect('recovery_email')
 
 
@@ -2798,7 +2909,8 @@ class VerifyRecoveryEmailView(ProfileRequiredMixin, TemplateView):
     template_name = 'project/verify_email.html'
 
     def valid_token(self, profile):
-        if not recovery_ready(): return False
+        if not recovery_ready():
+            return False
         try:
             data = signing.loads(self.kwargs['token'], key=settings.RECOVERY_TOKEN_SECRET, salt='project.recovery-email', max_age=86400, fallback_keys=[])
         except signing.BadSignature:
@@ -2841,7 +2953,8 @@ class RecoveryTokenGenerator(PasswordResetTokenGenerator):
     # Recovery links use a separate private key, not a key committed with the coursework.
     @property
     def secret(self):
-        if not recovery_ready(): raise ImproperlyConfigured('Configure a private RECOVERY_TOKEN_SECRET before enabling account recovery.')
+        if not recovery_ready():
+            raise ImproperlyConfigured('Configure a private RECOVERY_TOKEN_SECRET before enabling account recovery.')
         return settings.RECOVERY_TOKEN_SECRET
 
     @property
@@ -2880,9 +2993,11 @@ class ArchivePasswordResetConfirmView(auth_views.PasswordResetConfirmView):
 
     def get_user(self, uidb64):
         user = super().get_user(uidb64)
-        if not user or not user.is_active or not user.has_usable_password() or not recovery_ready(): return None
+        if not user or not user.is_active or not user.has_usable_password() or not recovery_ready():
+            return None
         profile = Profile.objects.filter(user=user, recovery_email__isnull=False).first()
-        if not profile or not profile.recovery_email or user.email.lower() != profile.recovery_email.lower(): return None
+        if not profile or not profile.recovery_email or user.email.lower() != profile.recovery_email.lower():
+            return None
         return user
 
     def get_context_data(self, **kwargs):
@@ -2890,9 +3005,42 @@ class ArchivePasswordResetConfirmView(auth_views.PasswordResetConfirmView):
         context['back_url'] = reverse('project_login')
         return context
 
-class AdventureHistoryView(AdventureAccessMixin, TemplateView):
-    """show members the edits made within their adventure"""
+def edit_display(model, name, value):
+    '''format a stored value for people reading the log'''
+    if value is None or value == '':
+        return 'Not added'
+    if model is None:
+        return str(value)
 
+    try:
+        field = model._meta.get_field(name)
+    except FieldDoesNotExist:
+        return str(value)
+
+    if name == 'amenities':
+        labels = dict(Lodging.AMENITY_CHOICES)
+        return ', '.join(labels.get(item, item) for item in value) or 'None selected'
+    if field.choices:
+        return str(dict(field.flatchoices).get(value, value))
+    if isinstance(field, models.BooleanField):
+        return 'Yes' if value else 'No'
+    if isinstance(field, models.FileField):
+        return PurePosixPath(str(value)).name
+    if isinstance(field, (models.DateField, models.TimeField)):
+        try:
+            parsed = field.to_python(value)
+            if isinstance(field, models.DateTimeField) and timezone.is_aware(parsed):
+                parsed = timezone.localtime(parsed)
+            return localize(parsed)
+        except (ValueError, TypeError, ValidationError):
+            return str(value)
+    if name in ['price', 'budget']:
+        return f'${float(value):,.2f}'
+    return str(value)
+
+
+class AdventureHistoryView(AdventureAccessMixin, TemplateView):
+    '''show readable edits with filters and links back to trip content'''
     template_name = 'project/adventure_history.html'
     permission_model = Adventure
     required_role = 'view'
@@ -2901,22 +3049,320 @@ class AdventureHistoryView(AdventureAccessMixin, TemplateView):
         context = super().get_context_data(**kwargs)
         adventure = self.access_adventure
         profile = self.get_profile()
-        changes = list(adventure.changes.filter(action='edited')[:200])
+        kinds = {
+            'adventure': (Adventure, 'Adventure', 'adventure'),
+            'destination': (Destination, 'Destination', 'destination'),
+            'transportation': (Transportation, 'Transportation', 'transportation'),
+            'activity': (Activity, 'Activity', 'activity'),
+            'lodging': (Lodging, 'Accommodation', 'lodging'),
+            'journalentry': (JournalEntry, 'Journal entry', 'journal'),
+            'packingitem': (PackingItem, 'Packing item', 'packing_item'),
+            'media': (Media, 'Media', 'media'),
+            'adventuretask': (AdventureTask, 'Adventure task', 'adventure'),
+            'destinationtask': (DestinationTask, 'Destination task', 'destination'),
+        }
+        changes = adventure.changes.select_related('edited_by__user')
+        context['total_changes'] = changes.count()
+        context['editors'] = changes.exclude(edited_by=None).values('edited_by_id', 'edited_by__user__username').distinct().order_by('edited_by__user__username')
+        kind = self.request.GET.get('kind', '')
+        editor = self.request.GET.get('editor', '')
+        query = self.request.GET.get('q', '').strip()[:200]
 
-        for change in changes:
+        if kind:
+            changes = changes.filter(object_type=kind) if kind in kinds else changes.none()
+        if editor:
+            changes = changes.filter(edited_by_id=editor) if editor.isdecimal() else changes.none()
+        if query:
+            changes = changes.filter(Q(object_name__icontains=query) | Q(editor_name__icontains=query))
+
+        page = Paginator(changes, 25).get_page(self.request.GET.get('page'))
+        labels = {'isCompleted': 'Completed', 'isPacked': 'Packed', 'isHighPriority': 'High priority'}
+
+        for change in page:
+            model, label, route = kinds.get(change.object_type, (None, change.object_type, None))
+            change.kind_label = label
+            change.action_label = {'edited': 'Edited', 'created': 'Added', 'deleted': 'Removed'}.get(change.action, change.action.capitalize())
             change.rows = []
+            change.item_url = ''
 
-            for field, old in change.before.items():
-                change.rows.append({
-                    'label': field.replace('_', ' ').capitalize(),
-                    'before': old,
-                    'after': change.after.get(field),
-                })
+            for name in change.before.keys() | change.after.keys():
+                old = change.before.get(name)
+                new = change.after.get(name)
+                if old == new:
+                    continue
+                field_label = labels.get(name, name.replace('_', ' ').capitalize())
+                if model and name not in labels:
+                    try:
+                        field_label = str(model._meta.get_field(name).verbose_name).capitalize()
+                    except FieldDoesNotExist:
+                        pass
+                change.rows.append({'label': field_label, 'before': edit_display(model, name, old), 'after': edit_display(model, name, new)})
+
+            change.rows.sort(key=lambda row: row['label'])
+            change.field_count = len(change.rows)
+            item = model.objects.filter(pk=change.object_id).first() if model and route else None
+
+            if item:
+                if isinstance(item, Adventure):
+                    parent = item
+                elif isinstance(item, (Destination, PackingItem, AdventureTask)):
+                    parent = item.adventure
+                elif isinstance(item, Media):
+                    parent = item.entry.destination.adventure
+                else:
+                    parent = item.destination.adventure
+
+                if parent.pk == adventure.pk:
+                    if isinstance(item, AdventureTask):
+                        change.item_url = reverse(route, args=[adventure.pk]) + '?tab=planning'
+                    elif isinstance(item, DestinationTask):
+                        change.item_url = reverse(route, args=[item.destination_id]) + '?tab=planning'
+                    else:
+                        change.item_url = reverse(route, args=[item.pk])
 
         context['adventure'] = adventure
-        context['changes'] = changes
+        context['changes'] = page
+        context['page_obj'] = page
+        context['kind_choices'] = [(key, value[1]) for key, value in kinds.items()]
+        context['current_kind'] = kind
+        context['current_editor'] = editor
+        context['query'] = query
         context['profile'] = profile
         context['pfp'] = profile.profile_image
         context['back_url'] = reverse('adventure', args=[adventure.pk])
-
+        params = self.request.GET.copy()
+        params.pop('page', None)
+        context['filter_query'] = params.urlencode()
         return context
+
+
+# Budget, flight, address lookup and trip export views
+class AdventureBudgetView(AdventureDetailView):
+    template_name = 'project/adventure.html'
+    def get(self, request, *args, **kwargs):
+        return redirect(reverse('adventure', args=[self.access_adventure.pk]) + '?tab=expenses')
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        profile = self.get_profile()
+        context.update({'profile': profile, 'pfp': profile.profile_image, 'search_icon': reverse('search'), 'adventure': self.access_adventure, 'budget': budget_data(self.access_adventure), 'expense_form': BudgetExpenseForm(), 'target_form': BudgetTargetForm(), 'active_tab': 'expenses', 'budget_action': reverse('adventure_budget', args=[self.access_adventure.pk]), 'back_url': reverse('adventure', args=[self.access_adventure.pk])})
+        return context
+
+    def post(self, request, *args, **kwargs):
+        if self.access_role not in ['owner', 'editor']:
+            raise Http404()
+        adventure = self.access_adventure
+        self.object = adventure
+        action = request.POST.get('action')
+        if action in ['delete', 'edit_extra', 'payment'] and not request.POST.get('item_id', '').isdecimal():
+            raise Http404()
+        context = self.get_context_data(**kwargs)
+        if action == 'target':
+            form = BudgetTargetForm(request.POST)
+            if form.is_valid():
+                other = sum(adventure.budget_targets.exclude(category=form.cleaned_data['category']).values_list('amount', flat=True), Decimal(0))
+                if other + form.cleaned_data['amount'] > adventure.budget:
+                    form.add_error('amount', 'Category limits cannot exceed the adventure budget. Increase the trip budget or reduce another limit.')
+            if form.is_valid():
+                adventure.budget_targets.update_or_create(category=form.cleaned_data['category'], defaults={'amount': form.cleaned_data['amount']})
+                return redirect(reverse('adventure', args=[adventure.pk]) + '?tab=expenses')
+            context['target_form'] = form
+        elif action == 'delete':
+            if self.access_role != 'owner':
+                raise Http404()
+            item = get_object_or_404(BudgetExpense, pk=request.POST.get('item_id'), adventure=adventure)
+            item.delete()
+            return redirect(reverse('adventure', args=[adventure.pk]) + '?tab=expenses')
+        elif action in ['extra', 'edit_extra']:
+            instance = get_object_or_404(BudgetExpense, pk=request.POST.get('item_id'), adventure=adventure) if action == 'edit_extra' else BudgetExpense(adventure=adventure)
+            form = BudgetExpenseForm(request.POST, instance=instance)
+            if form.is_valid():
+                form.save()
+                return redirect(reverse('adventure', args=[adventure.pk]) + '?tab=expenses')
+            context['expense_form'] = form
+            context['editing_expense'] = instance.pk if action == 'edit_extra' else None
+        elif action == 'payment':
+            model = {'transportation': Transportation, 'lodging': Lodging, 'activity': Activity}.get(request.POST.get('kind'))
+            if not model:
+                raise Http404()
+            item = get_object_or_404(model, pk=request.POST.get('item_id'), destination__adventure=adventure)
+            payment_values = request.POST.copy()
+            mark_paid = payment_values.get('booked_paid') == 'yes'
+            if mark_paid or item.booking_status == 'confirmed':
+                payment_values['amount_paid'] = payment_values.get('price', '')
+            form = BudgetPaymentForm(payment_values)
+            if form.is_valid():
+                if item.booking_status == 'confirmed' or mark_paid:
+                    form.cleaned_data['amount_paid'] = form.cleaned_data['price']
+                if form.cleaned_data['amount_paid'] > form.cleaned_data['price']:
+                    form.add_error('amount_paid', 'Paid cannot exceed the price.')
+                else:
+                    before = edit_values(item)
+                    if mark_paid:
+                        item.booking_status = 'confirmed'
+                    item.price, item.amount_paid = form.cleaned_data['price'], form.cleaned_data['amount_paid']
+                    item.actual_cost = None
+                    item.last_edited_by = self.get_profile()
+                    item.save()
+                    log_edit(item, self.get_profile(), before)
+                    return redirect(reverse('adventure', args=[adventure.pk]) + '?tab=expenses')
+            context['payment_errors'] = form.errors
+        else:
+            raise Http404()
+        return self.render_to_response(context, status=400)
+
+
+class FlightInformationView(AdventureAccessMixin, View):
+    permission_model = Transportation
+    def get(self, request, *args, **kwargs):
+        item = get_object_or_404(Transportation, pk=kwargs['pk'], travel_type='flight')
+        response = JsonResponse(flight_information(item))
+        response['Cache-Control'] = 'private, no-store'
+        return response
+
+
+class AddressLookupView(ProfileRequiredMixin, View):
+    '''Convert a supplied place address without exposing any stored trip data.'''
+    def get(self, request, *args, **kwargs):
+        query = request.GET.get('q', '').strip()
+        if not 3 <= len(query) <= 500:
+            return JsonResponse({'error': 'Enter a complete address.', 'results': []}, status=400)
+        key = f'address-requests:{request.user.pk}'
+        count = cache.get(key, 0)
+        if count >= 60:
+            return JsonResponse({'error': 'Please wait a minute before more searches.', 'results': []}, status=429)
+        cache.set(key, count + 1, 60)
+        response = JsonResponse(geocode_address(query))
+        response['Cache-Control'] = 'private, no-store'
+        return response
+
+
+class TripExportView(AdventureAccessMixin, View):
+    '''Download the same trip contents the visitor is permitted to read.'''
+    def get(self, request, *args, **kwargs):
+        data=trip_snapshot(self.access_adventure)
+        format=kwargs['format']
+        if format=='ics':
+            response=HttpResponse(trip_calendar(self.access_adventure, origin=request.build_absolute_uri('/').rstrip('/')),content_type='text/calendar; charset=utf-8')
+        elif format=='json':
+            response=HttpResponse(json.dumps(data,cls=DjangoJSONEncoder,ensure_ascii=False,indent=2),content_type='application/json; charset=utf-8')
+        elif format=='zip':
+            response=HttpResponse(trip_spreadsheets(data),content_type='application/zip')
+        elif format=='csv':
+            buffer=io.StringIO()
+            writer=csv.writer(buffer)
+            for row in csv_records(data):
+                writer.writerow([safe_csv_cell(value) for value in row])
+            response=HttpResponse('\ufeff'+buffer.getvalue(),content_type='text/csv; charset=utf-8')
+        else:
+            raise Http404()
+        filename = slugify(self.access_adventure.title)[:120] or 'adventure'
+        response['Content-Disposition']=f'attachment; filename="{filename}.{format}"'
+        response['Cache-Control']='private, no-store'
+        return response
+
+
+class PackingTemplateView(AdventureAccessMixin, View):
+    required_role = 'edit'
+
+    def post(self, request, *args, **kwargs):
+        adventure, profile = self.access_adventure, self.get_profile()
+        action = request.POST.get('action')
+        if action == 'save_template':
+            name = request.POST.get('name', '').strip()
+            items = list(PackingItem.objects.filter(adventure=adventure).values('item', 'item_type', 'notes'))
+            if not name or len(name) > 100 or not items:
+                messages.error(request, 'Enter a template name (up to 100 characters) and add at least one packing item.')
+            else:
+                PackingTemplate.objects.create(profile=profile, name=name, items=items)
+                messages.success(request, 'Packing template saved to your account.')
+        elif action in ['apply_template', 'delete_template']:
+            template_id = request.POST.get('template_id', '')
+            if not template_id.isdecimal():
+                raise Http404()
+            template = get_object_or_404(PackingTemplate, pk=template_id, profile=profile)
+            if action == 'delete_template':
+                template.delete()
+                messages.success(request, 'Packing template deleted. Trip items were kept.')
+            else:
+                existing = {(p.item.strip().casefold(), p.item_type) for p in PackingItem.objects.filter(adventure=adventure)}
+                added = 0
+                for value in template.items:
+                    key = (value['item'].strip().casefold(), value['item_type'])
+                    if key in existing:
+                        continue
+                    item = PackingItem.objects.create(adventure=adventure, item=value['item'], item_type=value['item_type'], notes=value.get('notes', ''), isPacked=False)
+                    log_edit(item, profile, {}, action='created')
+                    existing.add(key)
+                    added += 1
+                messages.success(request, f'Added {added} unpacked items; existing items were kept.')
+        else:
+            raise Http404()
+        return redirect(reverse('adventure', args=[adventure.pk]) + '?tab=packing')
+
+
+class TravelPreferencesView(ProfileRequiredMixin, TemplateView):
+    template_name = 'project/travel_preferences.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        profile = self.get_profile()
+        editing = kwargs.get('editing_program')
+        programs = list(profile.travel_programs.all())
+        for item in programs:
+            item.edit_form = kwargs['program_form'] if editing == item.pk and kwargs.get('program_form') is not None else TravelProgramForm(instance=item)
+        context.update({'profile':profile, 'pfp':profile.profile_image, 'back_url':reverse('profile'), 'programs':programs, 'preferences_form':kwargs.get('preferences_form') if kwargs.get('preferences_form') is not None else TravelPreferencesForm(instance=profile), 'program_form':kwargs.get('program_form') if not editing and kwargs.get('program_form') is not None else TravelProgramForm()})
+        return context
+
+    def post(self, request, *args, **kwargs):
+        profile = self.get_profile()
+        action = request.POST.get('action')
+        if action == 'preferences':
+            form = TravelPreferencesForm(request.POST, instance=profile)
+            if not form.is_valid():
+                return self.render_to_response(self.get_context_data(preferences_form=form),status=400)
+            form.save()
+            messages.success(request, 'Travel preferences saved.')
+        elif action in ['save_program', 'delete_program']:
+            program_id = request.POST.get('program_id', '')
+            if program_id and not program_id.isdecimal():
+                raise Http404()
+            if action == 'delete_program' and not program_id:
+                raise Http404()
+            item = get_object_or_404(TravelProgram, pk=program_id, profile=profile) if program_id else TravelProgram(profile=profile)
+            if action == 'delete_program':
+                item.delete()
+                messages.success(request, 'Travel program removed.')
+            else:
+                form = TravelProgramForm(request.POST, instance=item)
+                if not form.is_valid():
+                    return self.render_to_response(self.get_context_data(program_form=form,editing_program=item.pk),status=400)
+                form.save()
+                messages.success(request, 'Travel program saved.')
+        else:
+            raise Http404()
+        return redirect('travel_preferences')
+
+
+class DestinationCalendarView(AdventureAccessMixin, View):
+    permission_model = Destination
+
+    def get(self, request, *args, **kwargs):
+        destination = get_object_or_404(Destination, pk=kwargs['pk'], adventure=self.access_adventure)
+        items = [item for item in self.access_adventure.get_all_itinerary_items() if item.destination_id == destination.pk]
+        response = HttpResponse(trip_calendar(self.access_adventure, items=items, origin=request.build_absolute_uri('/').rstrip('/')), content_type='text/calendar; charset=utf-8')
+        response['Content-Disposition'] = f'attachment; filename="{slugify(destination.location)[:100] or "destination"}.ics"'
+        response['Cache-Control'] = 'private, no-store'
+        return response
+
+
+class RemovePackingItemView(AdventureAccessMixin, View):
+    permission_model = PackingItem
+    required_role = 'owner'
+
+    def post(self, request, *args, **kwargs):
+        item = get_object_or_404(PackingItem, pk=kwargs['pk'], adventure=self.access_adventure)
+        log_edit(item, self.get_profile(), edit_values(item), action='deleted')
+        item.delete()
+        if request.POST.get('return_to') == 'list':
+            return redirect('packing_list', self.access_adventure.pk)
+        return redirect(reverse('adventure',args=[self.access_adventure.pk])+'?tab=packing')

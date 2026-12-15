@@ -2,13 +2,6 @@
 
 {% block content %}
 <main class="media-page">
-    {% if media.last_edited_by %}
-        <p class="edit-credit">
-            Uploaded by
-            {{ media.last_edited_by.display_name|default:media.last_edited_by.user.username }}
-            · {{ media.last_edited_at|date:"M j, Y, g:i a" }}
-        </p>
-    {% endif %}
 
     <a class="media-back" href="{% url 'journal' media.entry.pk %}">
         ← Back to {{ media.entry.title }}
@@ -64,5 +57,6 @@
             {% endif %}
         </div>
     </figure>
+{% include 'project/edit_credit.html' with item=media credit_label='Uploaded by' %}
 </main>
 {% endblock %}

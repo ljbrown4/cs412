@@ -1,101 +1,83 @@
- <!-- # File: create_transportation.html
-# Author: Leigh Brown (ljbrown4@bu.edu), 4/15/2026
-# Description: this is the form for transportation creation -->
 {% extends 'project/base.html' %}
-
 {% block content %}
-<main class="af-page">
-    <a class="af-back" href="{% url 'destination' destination.pk %}">← Back to destination</a>
-    <h1>Create transportation</h1>
-
-    <p class="af-context">
-        Destination: <a href="{% url 'destination' destination.pk %}">{{ destination.location }}</a>
-    </p>
-
-    <form class="af-form" action="{% url 'create_transportation' destination.pk %}" method="post">
-        {% csrf_token %}
-        {{ form.non_field_errors }}
-
-        {% for hidden in form.hidden_fields %}
-            {{ hidden }}
-            {{ hidden.errors }}
-        {% endfor %}
-
-        <section class="af-form-section">
-            <h2>Route</h2>
-
-            <div class="af-route-row">
-                <div class="af-field">
-                    <label for="{{ form.travel_type.id_for_label }}">Travel type</label>
-                    {{ form.travel_type }}
-                    {{ form.travel_type.errors }}
-                </div>
-
-                <div class="af-field">
-                    <label for="{{ form.location.id_for_label }}">Departure location</label>
-                    <input type="text" name="{{ form.location.html_name }}" id="{{ form.location.id_for_label }}"
-                        value="{{ form.location.value|default_if_none:'' }}"
-                        {% if form.location.field.required %}required{% endif %}>
-                    {{ form.location.errors }}
-                </div>
-
-                <div class="af-field">
-                    <label for="{{ form.final_location.id_for_label }}">Arrival location</label>
-                    <input type="text" name="{{ form.final_location.html_name }}" id="{{ form.final_location.id_for_label }}"
-                        value="{{ form.final_location.value|default_if_none:'' }}"
-                        {% if form.final_location.field.required %}required{% endif %}>
-                    {{ form.final_location.errors }}
-                </div>
-            </div>
-        </section>
-
-        <section class="af-form-section">
-            <h2>Schedule</h2>
-
-            <div class="af-two-fields">
-                <div class="af-field">
-                    <label for="{{ form.start_datetime.id_for_label }}">Departure date and time</label>
-                    {{ form.start_datetime }}
-                    {{ form.start_datetime.errors }}
-                </div>
-
-                <div class="af-field">
-                    <label for="{{ form.end_datetime.id_for_label }}">Arrival date and time</label>
-                    {{ form.end_datetime }}
-                    {{ form.end_datetime.errors }}
-                </div>
-            </div>
-        </section>
-
-        <section class="af-form-section">
-            <h2>Additional information</h2>
-
-            <div class="af-price-notes">
-                <div class="af-field">
-                    <label for="{{ form.price.id_for_label }}">Price ($)</label>
-                    {{ form.price }}
-                    {{ form.price.errors }}
-                </div>
-
-                <div class="af-field">
-                    <label for="{{ form.notes.id_for_label }}">Notes</label>
-                    <textarea name="{{ form.notes.html_name }}" id="{{ form.notes.id_for_label }}"
-                        rows="3"{% if form.notes.field.required %} required{% endif %}>{{ form.notes.value|default_if_none:'' }}</textarea>
-                    {{ form.notes.errors }}
-                </div>
-            </div>
-            <div class="af-field itinerary-booking-field">
-                <label for="{{ form.website.id_for_label }}">Website / booking link (optional)</label>
-                {{ form.website }}
-                {{ form.website.errors }}
-            </div>
-
-        </section>
-
-        <div class="af-actions">
-            <a class="aa-button" href="{% url 'destination' destination.pk %}">Cancel</a>
-            <button class="aa-button aa-primary" type="submit">Create transportation</button>
-        </div>
-    </form>
+<main class="af-page item-form-page">
+<a class="af-back" href="{% url 'destination' destination.pk %}">← Back</a>
+<h1>Create transportation</h1>
+<p class="af-context">Destination: <a href="{% url 'destination' destination.pk %}">{{ destination.location }}</a>
+</p>
+<form class="af-form item-form" action="{% url 'create_transportation' destination.pk %}" method="post">
+{% csrf_token %}{{ form.non_field_errors }}
+{% for hidden in form.hidden_fields %}{{ hidden }}{{ hidden.errors }}{% endfor %}
+<section class="item-form-section">
+<h2>Trip</h2>
+<div class="item-form-three">
+<div class="af-field" >
+<label {% if form.travel_type.field.required %}class="required-label"{% endif %} for="{{ form.travel_type.id_for_label }}" >Travel type</label>{{ form.travel_type }}{{ form.travel_type.errors }}</div>
+<div class="af-field" >
+<label {% if form.provider.field.required %}class="required-label"{% endif %} for="{{ form.provider.id_for_label }}" data-transport-label="provider">Company</label>{{ form.provider }}{{ form.provider.errors }}</div>
+<div class="af-field" data-travel-types="flight train bus ferry other">
+<label {% if form.service_number.field.required %}class="required-label"{% endif %} for="{{ form.service_number.id_for_label }}" data-transport-label="service_number">Trip number</label>{{ form.service_number }}{{ form.service_number.errors }}</div>
+</div>
+</section>
+<section class="item-form-section">
+<h2>Route</h2>
+<div class="item-form-two">
+<div>
+<div class="af-field" >
+<label {% if form.location.field.required %}class="required-label"{% endif %} for="{{ form.location.id_for_label }}" data-transport-label="location">Departure location</label>{{ form.location }}{{ form.location.errors }}</div>
+<div class="af-field" >
+<label {% if form.departure_address.field.required %}class="required-label"{% endif %} for="{{ form.departure_address.id_for_label }}" data-transport-label="departure_address">Departure address</label>{{ form.departure_address }}{{ form.departure_address.errors }}</div>
+</div>
+<div>
+<div class="af-field" >
+<label {% if form.final_location.field.required %}class="required-label"{% endif %} for="{{ form.final_location.id_for_label }}" data-transport-label="final_location">Arrival location</label>{{ form.final_location }}{{ form.final_location.errors }}</div>
+<div class="af-field" >
+<label {% if form.arrival_address.field.required %}class="required-label"{% endif %} for="{{ form.arrival_address.id_for_label }}" data-transport-label="arrival_address">Arrival address</label>{{ form.arrival_address }}{{ form.arrival_address.errors }}</div>
+</div>
+</div>
+<div class="item-form-two">
+<div class="af-field" >
+<label {% if form.start_datetime.field.required %}class="required-label"{% endif %} for="{{ form.start_datetime.id_for_label }}" >{{ form.start_datetime.label }}</label>{{ form.start_datetime }}{{ form.start_datetime.errors }}</div>
+<div class="af-field" >
+<label {% if form.end_datetime.field.required %}class="required-label"{% endif %} for="{{ form.end_datetime.id_for_label }}" >{{ form.end_datetime.label }}</label>{{ form.end_datetime }}{{ form.end_datetime.errors }}</div>
+</div>
+</section>
+{% include 'project/payment_fields.html' %}<section class="item-form-section">
+<h2>Transportation details</h2>
+<div class="item-form-two">
+<div class="af-field" data-travel-types="flight train bus ferry">
+<label {% if form.seat.field.required %}class="required-label"{% endif %} for="{{ form.seat.id_for_label }}" data-transport-label="seat">Seat / carriage</label>{{ form.seat }}{{ form.seat.errors }}</div>
+<div class="af-field" data-travel-types="flight train bus ferry">
+<label {% if form.travel_class.field.required %}class="required-label"{% endif %} for="{{ form.travel_class.id_for_label }}" data-transport-label="travel_class">Class</label>{{ form.travel_class }}{{ form.travel_class.errors }}</div>
+<div class="af-field" data-travel-types="flight">
+<label {% if form.departure_terminal.field.required %}class="required-label"{% endif %} for="{{ form.departure_terminal.id_for_label }}" >{{ form.departure_terminal.label }}</label>{{ form.departure_terminal }}{{ form.departure_terminal.errors }}</div>
+<div class="af-field" data-travel-types="flight">
+<label {% if form.arrival_terminal.field.required %}class="required-label"{% endif %} for="{{ form.arrival_terminal.id_for_label }}" >{{ form.arrival_terminal.label }}</label>{{ form.arrival_terminal }}{{ form.arrival_terminal.errors }}</div>
+<div class="af-field" >
+<label {% if form.baggage.field.required %}class="required-label"{% endif %} for="{{ form.baggage.id_for_label }}" >{{ form.baggage.label }}</label>{{ form.baggage }}{{ form.baggage.errors }}</div>
+<div class="af-field" data-travel-types="flight">
+<label {% if form.lounge_notes.field.required %}class="required-label"{% endif %} for="{{ form.lounge_notes.id_for_label }}" >{{ form.lounge_notes.label }}</label>{{ form.lounge_notes }}{{ form.lounge_notes.errors }}</div>
+</div>
+<div class="af-field" >
+<label {% if form.boarding_instructions.field.required %}class="required-label"{% endif %} for="{{ form.boarding_instructions.id_for_label }}" >{{ form.boarding_instructions.label }}</label>{{ form.boarding_instructions }}{{ form.boarding_instructions.errors }}</div>
+</section>
+<section class="item-form-section">
+<h2>Notes</h2>
+<div class="af-field" >
+<label {% if form.notes.field.required %}class="required-label"{% endif %} for="{{ form.notes.id_for_label }}" >Anything else to know?</label>{{ form.notes }}{{ form.notes.errors }}</div>
+</section>
+<section class="item-form-section" data-travel-types="flight">
+<h2>Flight lookup</h2>
+<p class="af-help">Use a flight number such as B6123 above. Airport codes help identify the correct flight.</p>
+<div class="item-form-two">
+<div class="af-field">{{ form.departure_airport.label_tag }}{{ form.departure_airport }}{{ form.departure_airport.errors }}</div>
+<div class="af-field">{{ form.arrival_airport.label_tag }}{{ form.arrival_airport }}{{ form.arrival_airport.errors }}</div>
+</div>
+</section>
+<div class="af-actions">
+<a class="aa-button" href="{% url 'destination' destination.pk %}">Cancel</a>
+<button class="aa-button aa-primary" type="submit">Create transportation</button>
+</div>
+</form>
 </main>
 {% endblock %}

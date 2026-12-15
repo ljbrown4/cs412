@@ -17,7 +17,8 @@
                 <a class="aa-button" href="{% url 'friends' %}">Friends</a>
                 <a class="aa-button" href="{% url 'adventure_invitations' %}">Invitations</a>
                 <a class="aa-button" href="{% url 'update_profile' %}">Edit profile</a>
-                <a class="aa-button" href="{% url 'recovery_email' %}">Recovery email</a>
+                <a class="aa-button" href="{% url 'travel_preferences' %}">Travel preferences</a>
+<a class="aa-button" href="{% url 'recovery_email' %}">Recovery email</a>
             </div>
         {% endif %}
     </header>
@@ -27,7 +28,8 @@
             <img class="account-profile-cover"
                 src="{{ viewed_profile.cover_image.url }}" alt="Profile cover">
         {% else %}
-            <div class="account-profile-cover account-profile-cover-empty"></div>
+            <div class="account-profile-cover account-profile-cover-empty">
+</div>
         {% endif %}
 
         <div class="account-profile-body">
@@ -63,6 +65,29 @@
             </dl>
         </div>
     </section>
+    <section class="profile-travel-stats" aria-label="Travel statistics">
+        <h2>{% if is_own_profile %}Your travel stats{% else %}Travel stats shared with you{% endif %}</h2>
+        <p class="aa-muted">Completed adventures only{% if is_own_profile %} · Includes owned trips and trips shared with you{% endif %}{% if not is_own_profile %} · Only trips you can open{% endif %}. Cities and countries count once; add place details to older destinations to include them.</p>
+        <dl class="travel-stats-grid">
+            <div>
+<dt>Adventures</dt>
+<dd>{{ travel_stats.trips }}</dd>
+</div>
+            <div>
+<dt>Cities visited</dt>
+<dd>{{ travel_stats.cities }}</dd>
+</div>
+            <div>
+<dt>Countries visited</dt>
+<dd>{{ travel_stats.countries }}</dd>
+</div>
+            <div>
+<dt>Journal entries</dt>
+<dd>{{ travel_stats.entries }}</dd>
+</div>
+        </dl>
+    </section>
+    {% include 'project/travel_map.html' %}
     <section class="profile-history">
         <div class="archive-results-heading">
             <h2>Previous adventures</h2>
@@ -97,4 +122,5 @@
         {% endfor %}
     </section>
 </main>
+
 {% endblock %}

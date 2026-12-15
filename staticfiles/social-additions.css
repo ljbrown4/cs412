@@ -1,0 +1,12 @@
+/* Append these component styles before your responsive sections. */
+.social-section, .social-nav { margin-bottom: 24px; }
+.social-section .af-form-note { margin-bottom: 18px; }
+.social-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; padding: 18px 0; border-top: 1px solid #e0d9e8; }
+.social-row:first-of-type { margin-top: 18px; }
+.social-row form { margin: 0; }
+.social-row > p { overflow-wrap: anywhere; }
+.social-share { display: flex; flex-direction: column; gap: 20px; }
+.social-qr { display: block; width: 220px; max-width: 100%; height: auto; margin: 0 auto; padding: 12px; background: #fff; }
+.social-avatar { display: block; width: 80px; height: 80px; object-fit: cover; border-radius: 50%; margin-bottom: 18px; }
+.social-connect > form { margin: 20px 0; }
+.social-share [hidden] { display: none !important; }

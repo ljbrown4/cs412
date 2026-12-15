@@ -1,82 +1,23 @@
-<!-- # File: packing_item.html
-# Author: Leigh Brown (ljbrown4@bu.edu), 4/15/2026
-# Description: page for a specific packing item for an adventure -->
 {% extends 'project/base.html' %}
-
 {% block content %}
-<main class="af-page af-small-page">
-    <a class="af-back" href="{% url 'adventure' item.adventure.pk %}">← Back to adventure</a>
-
-    <header class="packing-heading">
-        <div>
-            <p class="packing-eyebrow">Packing item</p>
-            <h1>{{ item.item }}</h1>
-
-            <div class="packing-badges">
-                <span class="aa-status">{{ item.get_item_type_display }}</span>
-
-                {% if item.isPacked %}
-                    <span class="aa-status aa-completed">Packed</span>
-                {% else %}
-                    <span class="aa-status">Unpacked</span>
-                {% endif %}
-            </div>
-        </div>
-    </header>
-
-    <p class="af-context packing-adventure">
-        Adventure:
-        <a href="{% url 'adventure' item.adventure.pk %}">{{ item.adventure.title }}</a>
-    </p>
-
-    {% if can_edit or can_delete %}
-        <div class="packing-actions">
-            {% if can_edit %}
-                <a class="aa-button" href="{% url 'update_item' item.pk %}">
-                    Edit item
-                </a>
-            {% endif %}
-
-            {% if can_delete %}
-                <a class="aa-button aa-danger"
-                    href="{% url 'delete_item' item.pk %}"
-                    hx-get="{% url 'delete_item' item.pk %}"
-                    hx-target="#modal-root"
-                    hx-swap="innerHTML">
-                    {% include 'project/icon.html' with mode='trash' %}
-                    Delete item
-                </a>
-            {% endif %}
-        </div>
-    {% endif %}
-
-    <section class="packing-details" aria-label="Packing item information">
-        <dl class="packing-facts">
-            <div>
-                <dt>Item</dt>
-                <dd>{{ item.item }}</dd>
-            </div>
-
-            <div>
-                <dt>Category</dt>
-                <dd>{{ item.get_item_type_display }}</dd>
-            </div>
-
-            <div>
-                <dt>Status</dt>
-                <dd>{% if item.isPacked %}Packed{% else %}Unpacked{% endif %}</dd>
-            </div>
-        </dl>
-
-        <div class="packing-notes">
-            <h2>Notes</h2>
-
-            {% if item.notes %}
-                <div>{{ item.notes|linebreaksbr }}</div>
-            {% else %}
-                <p>No notes added.</p>
-            {% endif %}
-        </div>
-    </section>
+<main class="aa-page packing-detail-compact">
+<a class="af-back" href="{% url 'adventure' item.adventure.pk %}?tab=packing">← Packing list · {{ item.adventure.title }}</a>
+<section class="item-detail-panel">
+<header class="packing-heading">
+<div>
+<span class="item-eyebrow">{{ item.get_item_type_display }}</span>
+<h1>{{ item.item }}</h1>
+</div>
+<div class="packing-actions">{% if can_edit %}<a class="aa-button" data-quick-form data-quick-title="Edit packing item" href="{% url 'update_item' item.pk %}">Edit</a>{% endif %}{% if can_delete %}{% include 'project/delete_link.html' with route='delete_item' pk=item.pk label='item' %}{% endif %}</div>
+</header>
+{% if can_edit %}<form class="packing-toggle packing-detail-toggle" method="post" action="{% url 'adventure' item.adventure.pk %}">{% csrf_token %}<input type="hidden" name="action" value="set_packed">
+<input type="hidden" name="item_id" value="{{ item.pk }}">
+<input type="hidden" name="packed" value="{% if item.isPacked %}no{% else %}yes{% endif %}">
+<button type="submit" aria-label="Toggle packed" aria-pressed="{% if item.isPacked %}true{% else %}false{% endif %}">{% if item.isPacked %}✓{% else %}○{% endif %}</button>
+<span>{% if item.isPacked %}Packed{% else %}To pack{% endif %}</span>
+</form>{% else %}<p>{% if item.isPacked %}Packed{% else %}To pack{% endif %}</p>{% endif %}
+{% if item.notes %}<section class="item-notes">
+<h2>Notes</h2>{{ item.notes|linebreaksbr }}</section>{% endif %}
+</section>
 </main>
 {% endblock %}

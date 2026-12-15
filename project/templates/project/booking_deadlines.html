@@ -1,0 +1,3 @@
+{% if item.payment_due or item.cancel_by %}<div class="booking-deadlines">{% if item.payment_due %}<p>
+<strong>Payment due:</strong> {{ item.payment_due|date:'M j, Y' }}{% if item.booking_status == 'confirmed' %} · Paid{% endif %}</p>{% endif %}{% if item.cancel_by %}<p>
+<strong>Free cancellation ends:</strong> {{ item.cancel_by|date:'M j, Y' }}</p>{% endif %}</div>{% endif %}

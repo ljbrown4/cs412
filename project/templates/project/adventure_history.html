@@ -1,57 +1,78 @@
 {% extends 'project/base.html' %}
-
 {% block content %}
-<main class="af-page">
-    <a class="af-back" href="{% url 'adventure' adventure.pk %}">
-        ← Back to adventure
-    </a>
+<main class="af-page edit-log-page">
+    <a class="af-back" href="{% url 'adventure' adventure.pk %}">← Back to adventure</a>
+    <header class="edit-log-heading">
+<div>
+<p class="aa-type">{{ adventure.title }}</p>
+<h1>Edit log</h1>
+</div>
+<span class="aa-status">{{ total_changes }} change{{ total_changes|pluralize }}</span>
+</header>
+    <p class="aa-muted">See what changed and who changed it. Open the item to make any changes back yourself.</p>
 
-    <h1>Edit log</h1>
-    <p class="af-context">{{ adventure.title }}</p>
-
-    <p class="aa-muted">
-        The latest 200 edits. Use the regular edit pages to change any values back.
-    </p>
+    <form method="get" class="edit-log-filters">
+        <div class="af-field">
+<label for="log-query">Item or member</label>
+<input type="search" id="log-query" name="q" value="{{ query }}" placeholder="Find a change…">
+</div>
+        <div class="af-field">
+<label for="log-kind">Type</label>
+<select id="log-kind" name="kind">
+<option value="">All types</option>{% for value, label in kind_choices %}<option value="{{ value }}" {% if current_kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+</div>
+        <div class="af-field">
+<label for="log-editor">Member</label>
+<select id="log-editor" name="editor">
+<option value="">All members</option>{% for editor in editors %}<option value="{{ editor.edited_by_id }}" {% if current_editor == editor.edited_by_id|stringformat:'s' %}selected{% endif %}>{{ editor.edited_by__user__username }}</option>{% endfor %}</select>
+</div>
+        <button class="aa-button aa-primary" type="submit">Filter</button>
+<a href="{% url 'adventure_history' adventure.pk %}">Reset</a>
+    </form>
+    <p class="aa-muted">{{ page_obj.paginator.count }} matching change{{ page_obj.paginator.count|pluralize }}</p>
 
     <div class="edit-log">
         {% for change in changes %}
-            <article class="edit-log-entry">
-                <h2>{{ change.object_name }}</h2>
-
-                <p class="edit-log-meta">
-                    Edited by {{ change.editor_name }}
-                    · {{ change.timestamp|date:"M j, Y, g:i a" }}
-                </p>
-
-                <details>
-                    <summary>See what changed</summary>
-
-                    <dl class="edit-log-fields">
-                        {% for row in change.rows %}
-                            <div>
-                                <dt>{{ row.label }}</dt>
-
-                                <dd>
-                                    <div>
-                                        <strong>Before</strong>
-                                        {{ row.before|default_if_none:"—"|linebreaksbr }}
-                                    </div>
-
-                                    <div>
-                                        <strong>After</strong>
-                                        {{ row.after|default_if_none:"—"|linebreaksbr }}
-                                    </div>
-                                </dd>
-                            </div>
-                        {% endfor %}
-                    </dl>
-                </details>
-            </article>
-        {% empty %}
-            <article class="edit-log-entry">
-                <p>No edits recorded yet.</p>
-            </article>
-        {% endfor %}
+        <article class="edit-log-entry">
+            <header class="edit-log-heading">
+<div>
+<span class="aa-type">{{ change.kind_label }}</span>
+<h2>{{ change.object_name }}</h2>
+<p class="edit-log-meta">{{ change.action_label }} by <strong>{{ change.editor_name }}</strong> · <time data-local-time datetime="{{ change.timestamp|date:'c' }}">{{ change.timestamp|date:"M j, Y, g:i a T" }}</time>
+</p>
+</div>{% if change.item_url %}<a class="aa-button aa-small" href="{{ change.item_url }}">Open item →</a>{% else %}<span class="aa-muted">Item no longer available</span>{% endif %}</header>
+            <details class="edit-log-changes">
+<summary>{{ change.field_count }} field{{ change.field_count|pluralize }} changed <span aria-hidden="true">→</span>
+</summary>
+<div class="edit-log-table-wrap">
+<table class="edit-log-table">
+<thead>
+<tr>
+<th>Field</th>
+<th>Before</th>
+<th>After</th>
+</tr>
+</thead>
+<tbody>
+                {% for row in change.rows %}<tr>
+<th scope="row">{{ row.label }}</th>
+<td>
+<div>{{ row.before|linebreaksbr }}</div>
+</td>
+<td>
+<div>{{ row.after|linebreaksbr }}</div>
+</td>
+</tr>{% endfor %}
+            </tbody>
+</table>
+</div>
+</details>
+        </article>
+        {% empty %}<div class="edit-log-entry">
+<h2>No changes found</h2>
+<p>Try another filter. Only changes made after logging was added are available.</p>
+</div>{% endfor %}
     </div>
+    {% if page_obj.has_other_pages %}<nav class="edit-log-pagination" aria-label="Edit log pages">{% if page_obj.has_previous %}<a class="aa-button" href="?{{ filter_query }}&amp;page={{ page_obj.previous_page_number }}">← Previous</a>{% endif %}<span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>{% if page_obj.has_next %}<a class="aa-button" href="?{{ filter_query }}&amp;page={{ page_obj.next_page_number }}">Next →</a>{% endif %}</nav>{% endif %}
 </main>
 {% endblock %}

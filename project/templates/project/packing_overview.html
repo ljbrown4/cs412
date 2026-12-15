@@ -1,0 +1,30 @@
+<section class="packing-overview packing-sidebar">
+    <div class="aa-heading">
+<h3>Packing</h3>
+<a href="?tab=packing">Full list →</a>
+</div>
+    <div class="packing-overview-progress">
+        <p class="aa-muted">{{ packing_done }} / {{ packing_total }} packed</p>
+        <progress class="packing-progress" value="{{ packing_done }}" max="{{ packing_total|default:1 }}">{{ packing_percent }}%</progress>
+    </div>
+    {% for p in packing_preview %}
+        <div class="packing-check-row {% if p.isPacked %}is-packed{% endif %}">
+            {% if can_edit %}
+                <form class="packing-toggle" method="post" action="{% url 'adventure' adventure.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="set_packed">
+                    <input type="hidden" name="return_tab" value="overview">
+                    <input type="hidden" name="item_id" value="{{ p.pk }}">
+                    <input type="hidden" name="packed" value="{% if p.isPacked %}no{% else %}yes{% endif %}">
+                    <button type="submit" aria-label="Toggle packed: {{ p.item }}" aria-pressed="{% if p.isPacked %}true{% else %}false{% endif %}">{% if p.isPacked %}✓{% else %}○{% endif %}</button>
+                </form>
+            {% else %}<span>{% if p.isPacked %}✓{% else %}○{% endif %}</span>{% endif %}
+            <a class="packing-item-copy" href="{% url 'packing_item' p.pk %}">{{ p.item }}</a>
+        </div>
+    {% empty %}<p class="aa-muted">No packing items yet.</p>{% endfor %}
+    {% if can_edit %}
+        <div class="packing-overview-actions">
+<a class="aa-button aa-small" data-quick-form href="{% url 'create_item' adventure.pk %}">+ Add packing item</a>
+</div>
+    {% endif %}
+</section>

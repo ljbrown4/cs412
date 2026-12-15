@@ -1,117 +1,68 @@
-<!-- # File: lodging.html
-# Author: Leigh Brown (ljbrown4@bu.edu), 4/15/2026
-# Description: page for a specific lodging during a destination -->
 {% extends 'project/base.html' %}
-
 {% block content %}
-<main class="aa-page aa-detail-page">
-    {% if lodging.last_edited_by %}
-        <p class="edit-credit">
-            Last edited by
-            {{ lodging.last_edited_by.display_name|default:lodging.last_edited_by.user.username }}
-            · {{ lodging.last_edited_at|date:"M j, Y, g:i a" }}
-        </p>
-    {% endif %}
-
-    {% with item=lodging kind='lodging' label='accommodation' edit_route='update_lodging' delete_route='delete_lodging' %}
-        <header class="aa-detail-heading">
-            <div>
-                <span class="aa-type">
-                    {% if kind == 'transportation' %}
-                        {% include 'project/icon.html' with mode=item.travel_type %}
-                        {{ item.get_travel_type_display }}
-                    {% else %}
-                        {% include 'project/icon.html' with mode=kind %}
-                        {{ label }}
-                    {% endif %}
-                </span>
-
-                <h1>
-                    {% if kind == 'journal' %}
-                        {{ item.title }}
-                    {% elif kind == 'transportation' %}
-                        Transportation details
-                    {% else %}
-                        {{ item.location }}
-                    {% endif %}
-                </h1>
-
-                {% if kind == 'journal' %}
-                    <p class="aa-muted">{{ item.timestamp }}</p>
-                {% endif %}
-            </div>
-
-            <a class="aa-adventure-link" href="{% url 'adventure' adventure.pk %}">
-                {% if adventure.cover_image %}
-                    <img src="{{ adventure.cover_image.url }}" alt="{{ adventure.title }}">
-                {% endif %}
-
-                <span>
-                    <strong>{{ adventure.title }}</strong>
-                    <span>View adventure →</span>
-                </span>
-            </a>
-        </header>
-
-        {% if can_edit or can_delete %}
-            <div class="aa-actions aa-detail-actions">
-                {% if can_edit %}
-                    <a class="aa-button" href="{% url edit_route item.pk %}">
-                        Edit {{ label }}
-                    </a>
-                {% endif %}
-
-                {% if can_delete %}
-                    {% include 'project/delete_link.html' with route=delete_route pk=item.pk label=label %}
-                {% endif %}
-            </div>
-        {% endif %}
-    {% endwith %}
-
-    <section class="aa-detail-panel">
-        <dl class="aa-facts">
-            <div>
-                <dt>Location</dt>
-                <dd>{{ lodging.location }}</dd>
-            </div>
-
-            <div>
-                <dt>Check-in</dt>
-                <dd>{{ lodging.start_datetime }}</dd>
-            </div>
-
-            <div>
-                <dt>Check-out</dt>
-                <dd>{{ lodging.end_datetime }}</dd>
-            </div>
-
-            <div>
-                <dt>Price</dt>
-                <dd>${{ lodging.price|floatformat:2 }}</dd>
-            </div>
-
-            <div>
-                <dt>Destination</dt>
-                <dd>
-                    <a href="{% url 'destination' lodging.destination.pk %}">
-                        {{ lodging.destination.location }}
-                    </a>
-                </dd>
-            </div>
-        </dl>
-
-        {% if lodging.website %}
-            <div class="itinerary-booking-link">
-                <a class="aa-button" href="{{ lodging.website }}" target="_blank" rel="noopener noreferrer">Open website / booking →</a>
-            </div>
-        {% endif %}
-
-        <section class="aa-notes">
-            <h3>Notes</h3>
-            <div>{{ lodging.notes|default:"No notes added."|linebreaksbr }}</div>
-        </section>
-    </section>
-
-    {% include 'project/more_adventures.html' %}
-</main>
+<main class="aa-page item-detail-page">
+<nav class="item-breadcrumb" aria-label="Trip">
+<a href="{% url 'destination' lodging.destination.pk %}">← {{ lodging.destination.location }}</a>
+<a href="{% url 'adventure' adventure.pk %}">{{ adventure.title }}</a>
+</nav>
+<header class="item-page-heading">
+<div>
+<div class="item-heading-meta">
+<span class="aa-type">Accommodation</span>
+</div>
+<h1>{{ lodging.location }}</h1>
+</div>
+<div class="aa-actions">{% if can_edit %}<a class="aa-button" href="{% url 'update_lodging' lodging.pk %}">Edit</a>{% endif %}{% if can_delete %}{% include 'project/delete_link.html' with route='delete_lodging' pk=lodging.pk label='accommodation' %}{% endif %}</div>
+</header>
+{% include 'project/trip_alerts.html' %}<div class="item-detail-panel">
+<div class="item-details-grid">
+<section class="item-section">
+<h2>Your stay</h2>{% if lodging.address %}<div class="address-directions">
+<p class="item-address">{{ lodging.address }}</p>
+<a class="item-text-link" href="https://www.google.com/maps/search/?api=1&amp;query={{ lodging.address|urlencode }}" target="_blank" rel="noopener noreferrer">{% include 'project/directions_icon.html' %} Directions</a>
+</div>{% endif %}<dl class="item-facts">
+<div>
+<dt>Check-in</dt>
+<dd>{{ lodging.start_datetime|date:"M j, Y" }} · {{ lodging.start_datetime|time:"g:i a" }}</dd>
+</div>
+<div>
+<dt>Check-out</dt>
+<dd>{{ lodging.end_datetime|date:"M j, Y" }} · {{ lodging.end_datetime|time:"g:i a" }}</dd>
+</div>
+</dl>
+<div class="stay-booking-actions">
+<span class="booking-status booking-{{ lodging.booking_status }}">{{ lodging.get_booking_status_display }}</span>{% if lodging.website %}<a class="aa-button aa-small" href="{{ lodging.website }}" target="_blank" rel="noopener noreferrer">View booking</a>{% endif %}</div>
+</section>
+<section class="item-section">
+<h2>Property details</h2>
+<dl class="item-facts">{% if lodging.room_type %}<div>
+<dt>Room type</dt>
+<dd>{{ lodging.room_type }}</dd>
+</div>{% endif %}{% if lodging.contact_phone %}<div>
+<dt>Property phone</dt>
+<dd>{{ lodging.contact_phone }}</dd>
+</div>{% endif %}{% if lodging.contact_email %}<div>
+<dt>Property email</dt>
+<dd>{{ lodging.contact_email }}</dd>
+</div>{% endif %}<div>
+<dt>Price</dt>
+<dd class="booking-price-line">${{ lodging.price|floatformat:2 }} </dd>
+</div>
+</dl>
+</section>
+</div>
+<div class="lodging-extras">{% if lodging.late_checkin %}{% include 'project/booking_deadlines.html' with item=lodging %}<section class="item-notes">
+<h2>Late check-in{% if lodging.late_checkin_time %} · {{ lodging.late_checkin_time|time:"g:i a" }}{% endif %}</h2>
+<div>{{ lodging.late_checkin_instructions|default:"No late check-in instructions added."|linebreaksbr }}</div>
+</section>{% endif %}
+{% if lodging.amenities or lodging.other_amenities %}<section class="item-notes">
+<h2>Amenities</h2>
+<ul class="amenity-tags">{% for amenity in lodging.get_amenities_display %}<li>{{ amenity }}</li>{% endfor %}</ul>{% if lodging.other_amenities %}<p>{{ lodging.other_amenities }}</p>{% endif %}</section>{% endif %}</div>
+<section class="item-notes">
+<h2>Notes</h2>
+<div>{{ lodging.notes|default:"No notes added."|linebreaksbr }}</div>
+</section>
+</div>
+{% include 'project/edit_credit.html' with item=lodging %}
+{% include 'project/more_adventures.html' %}</main>
 {% endblock %}

@@ -1,0 +1,26 @@
+{% if can_edit %}<section class="packing-template-tools">
+<div class="aa-actions">
+<a class="aa-button" href="#save-packing-template" data-local-form="save-packing-template">Save as template</a>
+<a class="aa-button" href="#use-packing-template" data-local-form="use-packing-template">Use a template</a>
+</div>
+<details id="save-packing-template" class="quick-form-source">
+<summary>Save current packing list</summary>
+<form method="post" action="{% url 'packing_template' adventure.pk %}">{% csrf_token %}<input type="hidden" name="action" value="save_template">
+<p>
+<label>Template name <input type="text" name="name" maxlength="100" required placeholder="Weekend trip, beach holiday…">
+</label>
+</p>
+<p class="aa-muted">Saves names, categories and notes. Packed states are not saved.</p>
+<button class="aa-button aa-primary" type="submit">Save template</button>
+</form>
+</details>
+<details id="use-packing-template" class="quick-form-source">
+<summary>Use a saved packing template</summary>{% if packing_templates %}<form method="post" action="{% url 'packing_template' adventure.pk %}">{% csrf_token %}<p>
+<label>Your template <select name="template_id" required>{% for t in packing_templates %}<option value="{{ t.pk }}">{{ t.name }}</option>{% endfor %}</select>
+</label>
+</p>
+<p class="aa-muted">Adds unpacked items and skips matching names in the same category.</p>
+<button class="aa-button aa-primary" type="submit" name="action" value="apply_template">Add items</button>
+<button class="aa-button aa-danger" type="submit" name="action" value="delete_template" data-confirm="Delete this saved template? Existing trip items will be kept.">Delete template</button>
+</form>{% else %}<p>No saved templates yet. Save a packing list first.</p>{% endif %}</details>
+</section>{% endif %}

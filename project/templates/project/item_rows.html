@@ -11,7 +11,7 @@
 
             <div class="aa-item-main">
                 <h3>
-                    <a href="{% url detail_route item.pk %}">
+                    <a class="item-row-link" href="{% url detail_route item.pk %}">
                         {% if kind == 'journal' %}
                             {{ item.title }}
                         {% elif kind == 'transportation' %}
@@ -33,10 +33,14 @@
                         {{ item.start_datetime }} — {{ item.end_datetime }}
                     </p>
                 {% endif %}
+
             </div>
 
             {% if kind != 'journal' %}
-                <span class="aa-item-price">${{ item.price|floatformat:2 }}</span>
+                <span class="event-cost">
+<strong>${{ item.price|floatformat:2 }}</strong>
+<span class="booking-status booking-{{ item.booking_status }}">{{ item.get_booking_status_display }}</span>
+</span>
             {% endif %}
 
             <div class="aa-row-actions">

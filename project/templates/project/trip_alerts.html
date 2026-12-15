@@ -1,0 +1,4 @@
+{% if trip_alerts.conflicts or trip_alerts.deadlines %}<details class="trip-alerts">
+<summary>{{ trip_alerts.conflicts|length }} schedule conflict{{ trip_alerts.conflicts|pluralize }} · {{ trip_alerts.deadlines|length }} booking deadline{{ trip_alerts.deadlines|pluralize }}</summary>{% for pair in trip_alerts.conflicts %}<p>
+<strong>Overlap:</strong> <a href="{{ pair.first.get_absolute_url }}">{{ pair.first.location }}</a> and <a href="{{ pair.second.get_absolute_url }}">{{ pair.second.location }}</a> · {{ pair.first.start_datetime|date:'M j' }}. Check your times.</p>{% endfor %}{% for notice in trip_alerts.deadlines %}<p class="deadline-{{ notice.state }}">
+<strong>{{ notice.label }}:</strong> <a href="{{ notice.item.get_absolute_url }}">{{ notice.item.location }}</a> · {{ notice.date|date:'M j, Y' }} · {{ notice.state }}</p>{% endfor %}</details>{% endif %}

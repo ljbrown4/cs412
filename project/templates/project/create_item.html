@@ -5,7 +5,7 @@
 
 {% block content %}
 <main class="af-page af-small-page">
-    <a class="af-back" href="{% url 'adventure' adventure.pk %}">← Back to adventure</a>
+    <a class="af-back" href="{% url 'adventure' adventure.pk %}?tab=packing">← Back to packing</a>
     <h1>Create packing item</h1>
 
     <p class="af-context">
@@ -45,7 +45,7 @@
         </div>
 
         <div class="af-actions">
-            <a class="aa-button" href="{% url 'adventure' adventure.pk %}">Cancel</a>
+            <a class="aa-button" href="{% url 'adventure' adventure.pk %}?tab=packing">Cancel</a>
             <button class="aa-button aa-primary" type="submit">Create item</button>
         </div>
     </form>

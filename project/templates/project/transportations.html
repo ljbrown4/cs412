@@ -64,6 +64,7 @@
 
               <div class="card-body">
                 <h4 class="list-title">{{ t.location }}</h4>
+                <span class="booking-status booking-{{ t.booking_status }}">{{ t.get_booking_status_display }}</span>
                 
                 {% if t.travel_type == 'bus' %}
                     <span class="badge travel-badge"> Bus</span>
@@ -96,6 +97,7 @@
 
               <div class="list-main">
                 <h4 class="list-title">{{ t.location }}</h4>
+                <span class="booking-status booking-{{ t.booking_status }}">{{ t.get_booking_status_display }}</span>
                 
                 {% if t.travel_type == 'bus' %}
                     <span class="badge travel-badge"> Bus</span>
@@ -130,3 +132,4 @@
     {% endif %}
   </main>
 {% endblock %}
+

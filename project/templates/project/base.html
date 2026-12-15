@@ -1,19 +1,29 @@
-{% load static %}
+{% load static map_settings %}
 
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Adventure Archive</title>
 
-    <link rel="stylesheet" href="{% static 'project-styles.css' %}">
-    <script src="{% static 'project/htmx.min.js' %}" defer></script>
-    <script src="{% static 'project/archive.js' %}" defer></script>
-    <script src="{% static 'project/forms.js' %}" defer></script>
+    <link rel="stylesheet" href="{% static 'project-styles.css' %}?v=project-cleanup-1">
+    <script src="{% static 'project/htmx.min.js' %}" defer>
+</script>
+    <script src="{% static 'project/project.js' %}?v=project-cleanup-1" defer>
+</script>
+    <script src="{% static 'project/forms.js' %}?v=project-cleanup-1" defer>
+</script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="anonymous">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer crossorigin="anonymous">
+</script>
+    <script src="{% static 'project/maps.js' %}?v=project-cleanup-1" defer>
+</script>
 </head>
 
 <body>
+    {% archive_map_config as map_config %}{{ map_config|json_script:'archive-map-config' }}
     {% include 'project/symbols.html' %}
 
     <header class="aa-header">
@@ -59,7 +69,8 @@
                             Logout
                         </button>
 
-                        <div id="logout-popover"></div>
+                        <div id="logout-popover">
+</div>
                     </div>
                 {% else %}
                     {% block account_links %}
@@ -95,8 +106,11 @@
     {% block content %}
     {% endblock %}
 
-    <div id="modal-root" aria-live="polite"></div>
-    <div id="aa-feedback" role="status"></div>
+    <div id="modal-root" aria-live="polite">
+</div>
+    <div id="aa-feedback" role="status">
+</div>
 </body>
 </html>
+
 

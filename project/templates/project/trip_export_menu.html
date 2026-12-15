@@ -1,0 +1,10 @@
+<details class="trip-export-menu">
+<summary class="aa-button">Export trip</summary>
+<nav aria-label="Trip exports">
+<a href="{% url 'trip_export' adventure.pk 'ics' %}">Calendar (.ics)</a>
+<a href="{% url 'print_itinerary' adventure.pk %}">Print / save PDF</a>
+<a href="{% url 'trip_export' adventure.pk 'csv' %}">Itinerary CSV</a>
+<a href="{% url 'trip_export' adventure.pk 'zip' %}">Full trip spreadsheets (ZIP)</a>
+<a href="{% url 'trip_export' adventure.pk 'json' %}">Trip JSON</a>
+</nav>
+</details>

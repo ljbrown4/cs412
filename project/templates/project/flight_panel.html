@@ -1,0 +1,34 @@
+<section class="flight-panel item-detail-panel" data-flight-panel data-url="{% url 'flight_information' transportation.pk %}">
+<div class="flight-board-heading">
+<div>
+<span class="item-eyebrow">Flight information</span>
+<h2>{{ transportation.service_number|default:'Your flight' }} <span class="flight-board-provider">{{ transportation.provider }}</span>
+</h2>
+<p class="aa-muted">{{ transportation.start_datetime|date:'l, M j, Y' }}</p>
+</div>
+<div class="aa-actions">
+<button class="aa-button aa-primary" type="button" data-flight-refresh>Refresh status</button>{% if transportation.service_number %}<a class="aa-button" href="https://www.google.com/search?q={{ transportation.service_number|urlencode }}+flight+status" target="_blank" rel="noopener noreferrer">Track flight ↗</a>{% endif %}</div>
+</div>
+<p class="flight-update-message" data-flight-message role="status">Saved itinerary below. Refresh to check the flight provider; updates won’t change your saved booking.</p>
+<div data-flight-result>
+<div class="flight-status-row">
+<span class="flight-status-pill flight-status-unknown">Not checked</span>
+<span>Saved itinerary times</span>
+</div>
+<div class="flight-board-route">
+<section>
+<h3>Departure</h3>
+<strong class="flight-airport-code">{{ transportation.departure_airport|default:'—' }}</strong>
+<p>{{ transportation.location }}</p>
+<strong class="flight-main-time">{{ transportation.start_datetime|time:'g:i a' }}</strong>
+<p class="aa-muted">{{ transportation.start_datetime|date:'M j, Y T' }}</p>{% if transportation.departure_terminal %}<span class="flight-info-chip">Terminal {{ transportation.departure_terminal }}</span>{% endif %}</section>
+<span class="flight-route-connector" aria-hidden="true">{% include 'project/icon.html' with mode='flight' %} →</span>
+<section>
+<h3>Arrival</h3>
+<strong class="flight-airport-code">{{ transportation.arrival_airport|default:'—' }}</strong>
+<p>{{ transportation.final_location }}</p>
+<strong class="flight-main-time">{{ transportation.end_datetime|time:'g:i a' }}</strong>
+<p class="aa-muted">{{ transportation.end_datetime|date:'M j, Y T' }}</p>{% if transportation.arrival_terminal %}<span class="flight-info-chip">Terminal {{ transportation.arrival_terminal }}</span>{% endif %}</section>
+</div>
+</div>
+</section>

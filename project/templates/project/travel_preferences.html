@@ -1,0 +1,70 @@
+{% extends 'project/base.html' %}
+{% block content %}
+<main class="af-page travel-preferences-page">
+<a class="af-back" href="{% url 'profile' %}">← Back to profile</a>
+<header class="aa-heading">
+<div>
+<h1>Travel preferences</h1>
+<p class="aa-muted">Private to your account. Membership numbers and preferences aren’t shared with trip members or included in trip exports.</p>
+</div>
+</header>
+<div class="travel-preferences-layout">
+<section class="travel-settings-panel">
+<h2>Preferences &amp; reminders</h2>
+<form class="af-form" method="post" action="{% url 'travel_preferences' %}">{% csrf_token %}<input type="hidden" name="action" value="preferences">{{ preferences_form.non_field_errors }}
+<div class="af-field">
+<label for="{{ preferences_form.travel_preferences.id_for_label }}">Travel preferences</label>{{ preferences_form.travel_preferences }}{{ preferences_form.travel_preferences.errors }}</div>
+<div class="travel-reminder-control">
+<label for="{{ preferences_form.booking_reminders.id_for_label }}">{{ preferences_form.booking_reminders }} Email me booking deadline reminders</label>{{ preferences_form.booking_reminders.errors }}</div>
+<div class="af-field">
+<label for="{{ preferences_form.reminder_days.id_for_label }}">First reminder</label>{{ preferences_form.reminder_days }}{{ preferences_form.reminder_days.errors }}</div>
+<p class="aa-muted">One reminder shortly before the deadline, then another on the due date. Payment reminders stop when a booking is paid. Completed or cancelled trips/items are skipped.</p>
+{% if profile.recovery_email %}<p class="aa-muted">Verified email: {{ profile.recovery_email }}</p>{% else %}<p>
+<a href="{% url 'recovery_email' %}">Verify a recovery email</a> to turn on email reminders.</p>{% endif %}
+<button type="submit" class="aa-button aa-primary">Save preferences</button>
+</form>
+</section>
+<section class="travel-settings-panel">
+<div class="aa-heading">
+<h2>Your travel programs</h2>
+<a class="aa-button" data-local-form="add-travel-program" href="#add-travel-program">+ Add program</a>
+</div>
+<details id="add-travel-program" class="quick-form-source">
+<summary>Add travel program</summary>
+<form method="post" action="{% url 'travel_preferences' %}">{% csrf_token %}<input type="hidden" name="action" value="save_program">{{ program_form.as_p }}<button class="aa-button aa-primary" type="submit">Save program</button>
+</form>
+</details>
+<div class="travel-program-list">{% for program in programs %}<article class="travel-program-card">
+<div class="aa-heading">
+<div>
+<span class="item-eyebrow">{{ program.get_kind_display }}</span>
+<h3>{{ program.name }}</h3>
+</div>
+<a class="aa-button aa-small" href="#edit-program-{{ program.pk }}" data-local-form="edit-program-{{ program.pk }}">Edit</a>
+</div>
+<dl>{% if program.member_number %}<div>
+<dt>Membership number</dt>
+<dd>{{ program.member_number }}</dd>
+</div>{% endif %}{% if program.status %}<div>
+<dt>Status</dt>
+<dd>{{ program.status }}</dd>
+</div>{% endif %}{% if program.expires %}<div>
+<dt>Expires</dt>
+<dd>{{ program.expires|date:'M j, Y' }}</dd>
+</div>{% endif %}</dl>
+{% if program.benefits %}<p>{{ program.benefits|linebreaksbr }}</p>{% endif %}
+<details id="edit-program-{{ program.pk }}" class="quick-form-source">
+<summary>Edit {{ program.name }}</summary>
+<form method="post" action="{% url 'travel_preferences' %}">{% csrf_token %}<input type="hidden" name="action" value="save_program">
+<input type="hidden" name="program_id" value="{{ program.pk }}">{{ program.edit_form.as_p }}<button class="aa-button aa-primary" type="submit">Save program</button>
+</form>
+</details>
+<form method="post" action="{% url 'travel_preferences' %}" data-confirm="Remove this travel program from your profile?">{% csrf_token %}<input type="hidden" name="action" value="delete_program">
+<input type="hidden" name="program_id" value="{{ program.pk }}">
+<button class="budget-delete-button" type="submit">Remove</button>
+</form>
+</article>{% empty %}<p class="aa-muted">Add your frequent-flyer programs, rail memberships or lounge access here.</p>{% endfor %}</div>
+</section>
+</div>
+</main>
+{% endblock %}

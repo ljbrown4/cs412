@@ -1,0 +1,17 @@
+<section class="profile-travel-map" data-profile-map data-geocode-url="{% url 'address_lookup' %}">
+<div class="aa-heading">
+<h2>Visited places</h2>
+<button class="aa-button" type="button" data-show-travel-map aria-expanded="false">Show world map</button>
+</div>
+<p class="aa-muted">Cities and countries from completed adventures you can view.</p>{{ travel_map|json_script:'profile-map-data' }}<div data-travel-map-panel hidden>
+<label>Country <select data-country-filter>
+<option value="">All countries</option>
+</select>
+</label>
+<div class="archive-map" data-map-canvas>
+</div>
+<p data-map-status role="status">
+</p>
+<div data-place-list class="visited-place-list">
+</div>{% if travel_map.missing %}<p class="aa-muted">{{ travel_map.missing }} destination{{ travel_map.missing|pluralize }} still need{{ travel_map.missing|pluralize:'s,' }} a city pin. Add one through Edit destination → Map location.</p>{% endif %}</div>
+</section>

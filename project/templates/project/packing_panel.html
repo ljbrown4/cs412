@@ -1,0 +1,27 @@
+<section class="packing-board" aria-label="Packing checklist">
+<header class="packing-board-heading">
+<div>
+<h2>Packing list</h2>
+<p>{{ packing_done }} of {{ packing_total }} packed · {{ packing_percent }}%</p>
+</div>{% if can_edit %}<a class="aa-button aa-primary" data-quick-form href="{% url 'create_item' adventure.pk %}">+ Add item</a>{% endif %}</header>
+{% include 'project/packing_templates.html' %}<progress class="packing-progress" value="{{ packing_done }}" max="{{ packing_total|default:1 }}" aria-label="Items packed">{{ packing_percent }}%</progress>
+<div class="packing-category-grid">{% for group in packing_groups %}<div class="packing-category-wrap">
+<details class="packing-category" {% if group.items %}open{% endif %}>
+<summary>
+<span>{{ group.label }}</span>
+<small>{{ group.items|length }} item{{ group.items|pluralize }}</small>
+<span class="packing-category-chevron" aria-hidden="true">⌄</span>
+</summary>
+<div class="packing-category-items">
+{% for p in group.items %}<article class="packing-check-row {% if p.isPacked %}is-packed{% endif %}">
+{% if can_edit %}<form method="post" action="{{ packing_action }}" class="packing-toggle">{% csrf_token %}<input type="hidden" name="action" value="set_packed">
+<input type="hidden" name="item_id" value="{{ p.pk }}">
+<input type="hidden" name="packed" value="{% if p.isPacked %}no{% else %}yes{% endif %}">
+<button type="submit" aria-label="Mark {{ p.item }} {% if p.isPacked %}unpacked{% else %}packed{% endif %}" aria-pressed="{% if p.isPacked %}true{% else %}false{% endif %}">{% if p.isPacked %}✓{% else %}<span aria-hidden="true">○</span>{% endif %}</button>
+</form>{% else %}<span class="packing-read-status">{% if p.isPacked %}✓{% else %}○{% endif %}</span>{% endif %}
+<a class="packing-item-copy" href="{% url 'packing_item' p.pk %}">
+<strong>{{ p.item }}</strong>{% if p.notes %}<small>{{ p.notes|truncatechars:80 }}</small>{% endif %}</a>
+<span class="packing-item-status">{% if p.isPacked %}Packed{% else %}To pack{% endif %}</span>{% if can_delete %}<form class="packing-remove-form" method="post" action="{% url 'remove_packing_item' p.pk %}" data-confirm="Remove this packing item?">{% csrf_token %}{% if request.resolver_match.url_name == 'packing_list' %}<input type="hidden" name="return_to" value="list">{% endif %}<button class="budget-delete-button" type="submit" aria-label="Remove {{ p.item }}">Remove</button>
+</form>{% endif %}</article>{% empty %}<p class="aa-muted packing-empty-category">No items in this category.</p>{% endfor %}</div>
+</details>{% if can_edit %}<a class="packing-category-add" data-quick-form href="{% url 'create_item' adventure.pk %}?category={{ group.value|urlencode }}" aria-label="Add {{ group.label }} item">+</a>{% endif %}</div>{% endfor %}</div>
+</section>

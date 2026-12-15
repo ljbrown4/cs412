@@ -1,0 +1,18 @@
+<section class="item-form-section payment-fields">
+<h2>Price &amp; booking</h2>
+<p class="af-help">Enter the price once. The Expenses tab uses it automatically. For an idea, use an estimate; update the same price when booked. Booked &amp; paid automatically counts the full price as paid. Reserved / pay later keeps the balance due.</p>
+<div class="item-form-three">
+<div class="af-field">
+<label class="required-label" for="{{ form.price.id_for_label }}">Price ($)</label>{{ form.price }}{{ form.price.errors }}</div>
+<div class="af-field">
+<label for="{{ form.booking_status.id_for_label }}">Booking status</label>{{ form.booking_status }}{{ form.booking_status.errors }}</div>
+<div class="af-field">
+<label for="{{ form.website.id_for_label }}">Website / booking link</label>{{ form.website }}{{ form.website.errors }}</div>
+</div>
+<details data-deposit-fields>
+<summary>Optional deposit · reserved/pay-later bookings</summary>
+<div class="af-field">
+<label for="{{ form.amount_paid.id_for_label }}">Amount paid ($)</label>{{ form.amount_paid }}{{ form.amount_paid.errors }}</div>
+</details>
+</section>
+{% include 'project/booking_deadline_fields.html' %}

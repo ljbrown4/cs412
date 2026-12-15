@@ -1,74 +1,69 @@
- <!-- # File: update_lodging.html
-# Author: Leigh Brown (ljbrown4@bu.edu), 4/15/2026
-# Description: this is the form for lodging updating -->
 {% extends 'project/base.html' %}
-
 {% block content %}
-<main class="af-page">
-    <a class="af-back" href="{% url 'lodging' lodging.pk %}">← Back to accommodation</a>
-    <h1>Edit accommodation</h1>
-
-    <p class="af-context">
-        Destination:
-        <a href="{% url 'destination' lodging.destination.pk %}">{{ lodging.destination.location }}</a>
-    </p>
-
-    <form class="af-form" action="{% url 'update_lodging' lodging.pk %}" method="post">
-        {% csrf_token %}
-        {{ form.non_field_errors }}
-
-        {% for hidden in form.hidden_fields %}
-            {{ hidden }}
-            {{ hidden.errors }}
-        {% endfor %}
-
-        <div class="af-stack">
-            <div class="af-field">
-                <label for="{{ form.location.id_for_label }}">Location</label>
-                <input type="text" name="{{ form.location.html_name }}" id="{{ form.location.id_for_label }}"
-                    value="{{ form.location.value|default_if_none:'' }}"
-                    {% if form.location.field.required %}required{% endif %}>
-                {{ form.location.errors }}
-            </div>
-
-            <div class="af-schedule-row">
-                <div class="af-field">
-                    <label for="{{ form.start_datetime.id_for_label }}">Check-in</label>
-                    {{ form.start_datetime }}
-                    {{ form.start_datetime.errors }}
-                </div>
-
-                <div class="af-field">
-                    <label for="{{ form.end_datetime.id_for_label }}">Check-out</label>
-                    {{ form.end_datetime }}
-                    {{ form.end_datetime.errors }}
-                </div>
-
-                <div class="af-field">
-                    <label for="{{ form.price.id_for_label }}">Price ($)</label>
-                    {{ form.price }}
-                    {{ form.price.errors }}
-                </div>
-            </div>
-
-            <div class="af-field">
-                <label for="{{ form.website.id_for_label }}">Website / booking link (optional)</label>
-                {{ form.website }}
-                {{ form.website.errors }}
-            </div>
-
-            <div class="af-field">
-                <label for="{{ form.notes.id_for_label }}">Notes</label>
-                <textarea name="{{ form.notes.html_name }}" id="{{ form.notes.id_for_label }}"
-                    rows="3"{% if form.notes.field.required %} required{% endif %}>{{ form.notes.value|default_if_none:'' }}</textarea>
-                {{ form.notes.errors }}
-            </div>
-        </div>
-
-        <div class="af-actions">
-            <a class="aa-button" href="{% url 'lodging' lodging.pk %}">Cancel</a>
-            <button class="aa-button aa-primary" type="submit">Save changes</button>
-        </div>
-    </form>
+{% with destination=lodging.destination %}
+<main class="af-page item-form-page">
+<a class="af-back" href="{% url 'lodging' lodging.pk %}">← Back</a>
+<h1>Edit accommodation</h1>
+<p class="af-context">Destination: <a href="{% url 'destination' destination.pk %}">{{ destination.location }}</a>
+</p>
+<form class="af-form item-form" action="{% url 'update_lodging' lodging.pk %}" method="post">
+{% csrf_token %}{{ form.non_field_errors }}
+{% for hidden in form.hidden_fields %}{{ hidden }}{{ hidden.errors }}{% endfor %}
+<section class="item-form-section">
+<h2>Your stay</h2>
+<div class="item-form-two">
+<div class="af-field" >
+<label {% if form.location.field.required %}class="required-label"{% endif %} for="{{ form.location.id_for_label }}" data-transport-label="location">{{ form.location.label }}</label>{{ form.location }}{{ form.location.errors }}</div>
+<div class="af-field" >
+<label {% if form.address.field.required %}class="required-label"{% endif %} for="{{ form.address.id_for_label }}" >{{ form.address.label }}</label>{{ form.address }}{{ form.address.errors }}</div>
+</div>
+<div class="item-form-two">
+<div class="af-field" >
+<label {% if form.start_datetime.field.required %}class="required-label"{% endif %} for="{{ form.start_datetime.id_for_label }}" >{{ form.start_datetime.label }}</label>{{ form.start_datetime }}{{ form.start_datetime.errors }}</div>
+<div class="af-field" >
+<label {% if form.end_datetime.field.required %}class="required-label"{% endif %} for="{{ form.end_datetime.id_for_label }}" >{{ form.end_datetime.label }}</label>{{ form.end_datetime }}{{ form.end_datetime.errors }}</div>
+</div>
+</section>
+{% include 'project/payment_fields.html' %}<section class="item-form-section">
+<h2>Property details</h2>
+<div class="item-form-three">
+<div class="af-field" >
+<label {% if form.room_type.field.required %}class="required-label"{% endif %} for="{{ form.room_type.id_for_label }}" >{{ form.room_type.label }}</label>{{ form.room_type }}{{ form.room_type.errors }}</div>
+<div class="af-field" >
+<label {% if form.contact_phone.field.required %}class="required-label"{% endif %} for="{{ form.contact_phone.id_for_label }}" >{{ form.contact_phone.label }}</label>{{ form.contact_phone }}{{ form.contact_phone.errors }}</div>
+<div class="af-field" >
+<label {% if form.contact_email.field.required %}class="required-label"{% endif %} for="{{ form.contact_email.id_for_label }}" >{{ form.contact_email.label }}</label>{{ form.contact_email }}{{ form.contact_email.errors }}</div>
+</div>
+</section>
+<section class="item-form-section late-checkin-layout">
+<div>
+<h2>Late check-in</h2>
+<div class="af-check">{{ form.late_checkin }}<label {% if form.late_checkin.field.required %}class="required-label"{% endif %} for="{{ form.late_checkin.id_for_label }}">I need late check-in</label>{{ form.late_checkin.errors }}</div>
+<p class="af-help">Add the agreed time and instructions from the property.</p>
+</div>
+<div data-late-checkin>
+<div class="af-field" >
+<label {% if form.late_checkin_time.field.required %}class="required-label"{% endif %} for="{{ form.late_checkin_time.id_for_label }}" >{{ form.late_checkin_time.label }}</label>{{ form.late_checkin_time }}{{ form.late_checkin_time.errors }}</div>
+<div class="af-field" >
+<label {% if form.late_checkin_instructions.field.required %}class="required-label"{% endif %} for="{{ form.late_checkin_instructions.id_for_label }}" >{{ form.late_checkin_instructions.label }}</label>{{ form.late_checkin_instructions }}{{ form.late_checkin_instructions.errors }}</div>
+</div>
+</section>
+<section class="item-form-section">
+<h2>Amenities</h2>
+<div class="amenity-options">{{ form.amenities }}{{ form.amenities.errors }}</div>
+<div class="af-field" >
+<label {% if form.other_amenities.field.required %}class="required-label"{% endif %} for="{{ form.other_amenities.id_for_label }}" >{{ form.other_amenities.label }}</label>{{ form.other_amenities }}{{ form.other_amenities.errors }}</div>
+</section>
+<section class="item-form-section">
+<h2>Notes</h2>
+<div class="af-field" >
+<label {% if form.notes.field.required %}class="required-label"{% endif %} for="{{ form.notes.id_for_label }}" >Anything else to know?</label>{{ form.notes }}{{ form.notes.errors }}</div>
+</section>
+<div class="af-actions">
+<a class="aa-button" href="{% url 'lodging' lodging.pk %}">Cancel</a>
+<button class="aa-button aa-primary" type="submit">Save changes</button>
+</div>
+</form>
 </main>
+{% endwith %}
 {% endblock %}

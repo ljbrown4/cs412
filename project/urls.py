@@ -3,12 +3,19 @@
 # Description: paths to each page
 
 from django.urls import path, reverse_lazy
-from django.conf import settings
 from . import views
 from .views import *
 from django.contrib.auth import views as auth_views
 
 urlpatterns = [
+    path('packing/<int:pk>/remove/', RemovePackingItemView.as_view(), name='remove_packing_item'),
+    path('profile/travel/', TravelPreferencesView.as_view(), name='travel_preferences'),
+    path('destination/<int:pk>/calendar/', DestinationCalendarView.as_view(), name='destination_calendar'),
+    path('adventure/<int:pk>/packing-template/', PackingTemplateView.as_view(), name='packing_template'),
+    path('adventure/<int:pk>/export/<str:format>/', TripExportView.as_view(), name='trip_export'),
+    path('maps/address/', AddressLookupView.as_view(), name='address_lookup'),
+    path('adventure/<int:pk>/budget/', AdventureBudgetView.as_view(), name='adventure_budget'),
+    path('transportation/<int:pk>/flight/', FlightInformationView.as_view(), name='flight_information'),
     #email urls
     path('profile/email/', RecoveryEmailView.as_view(), name='recovery_email'),
     path('profile/email/verify/<str:token>/', VerifyRecoveryEmailView.as_view(), name='verify_recovery_email'),
@@ -100,4 +107,5 @@ urlpatterns = [
 
     path('adventure/<int:pk>/history/', AdventureHistoryView.as_view(), name='adventure_history'),
 ]
+
 

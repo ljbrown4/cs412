@@ -53,6 +53,7 @@
 
               <div class="card-body">
                 <h4 class="list-title">{{ a.location }}</h4>
+                <span class="booking-status booking-{{ a.booking_status }}">{{ a.get_booking_status_display }}</span>
                 <p class="list-text"> dates: {{ a.start_datetime }} — {{ a.end_datetime }}</p>
               </div>
             </a>
@@ -65,6 +66,7 @@
 
               <div class="list-main">
                 <h4 class="list-title">{{ a.location }}</h4>
+                <span class="booking-status booking-{{ a.booking_status }}">{{ a.get_booking_status_display }}</span>
 
                 <p class="list-text"> dates: {{ a.start_datetime }} — {{ a.end_datetime }}</p>
             </div>
@@ -80,3 +82,4 @@
     {% endif %}
   </main>
 {% endblock %}
+

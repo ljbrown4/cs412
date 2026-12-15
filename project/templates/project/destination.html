@@ -9,42 +9,18 @@
     {% endif %}
 
     <main class="aa-page">
+        
         <header class="aa-page-heading">
             <div>
                 <h1>{{ destination.location }}</h1>
-                <p>{{ destination.arrival_date }} — {{ destination.departure_date }}</p>
-
-                {% if destination.last_edited_by %}
-                    <p class="edit-credit">
-                        Last edited by
-                        {{ destination.last_edited_by.display_name|default:destination.last_edited_by.user.username }}
-                        · {{ destination.last_edited_at|date:"M j, Y, g:i a" }}
-                    </p>
-                {% endif %}
+                {% if destination.city != destination.location or destination.region or destination.country %}<p class="aa-muted">{% if destination.city and destination.city != destination.location %}{{ destination.city }}{% endif %}{% if destination.region %}{% if destination.city and destination.city != destination.location %}, {% endif %}{{ destination.region }}{% endif %}{% if destination.country %}{% if destination.region or destination.city and destination.city != destination.location %} · {% endif %}{{ destination.get_country_display }}{% endif %}<span class="destination-meta-divider"> | </span>{{ destination.arrival_date }} — {{ destination.departure_date }}</p>{% else %}<p>{{ destination.arrival_date }} — {{ destination.departure_date }}</p>{% endif %}
             </div>
 
-            <div class="aa-destination-actions">
-                <a class="aa-button" href="{% url 'adventure_history' destination.adventure.pk %}">
-                    Adventure edit log
-                </a>
-                {% if can_edit or can_delete %}
-                    <div class="aa-actions">
-                        {% if can_edit %}
-                            <a class="aa-button" href="{% url 'update_destination' destination.pk %}">
-                                Edit destination
-                            </a>
-                        {% endif %}
-
-                        {% if can_delete %}
-                            {% include 'project/delete_link.html' with route='delete_destination' pk=destination.pk label='destination' %}
-                        {% endif %}
-                    </div>
-                    <br>
-                {% endif %}
-
-                <a class="aa-more-link" href="{% url 'adventure' adventure.pk %}">
-                    ← Back to {{ adventure.title }}
-                </a>
+            <div class="aa-actions destination-header-actions">
+<a class="item-breadcrumb" href="{% url 'adventure' adventure.pk %}">← {{ adventure.title }}</a>
+                <a class="aa-button" href="{% url 'adventure_history' destination.adventure.pk %}">Edit log</a>
+                {% if can_edit %}<a class="aa-button" href="{% url 'update_destination' destination.pk %}">Edit destination</a>{% endif %}
+                {% if can_delete %}{% include 'project/delete_link.html' with route='delete_destination' pk=destination.pk label='destination' %}{% endif %}
             </div>
         </header>
 
@@ -178,7 +154,7 @@
                                                 <!-- owner-only deletion -->
                                                 {% if can_delete %}
                                                     <form method="post" action="{{ planning_url }}?tab=planning"
-                                                        onsubmit="return confirm('Delete this task?');">
+                                                        data-confirm="Delete this task?">
                                                         {% csrf_token %}
                                                         <input type="hidden" name="action" value="delete_task">
                                                         <input type="hidden" name="task_id" value="{{ task.pk }}">
@@ -197,7 +173,13 @@
                         </section>
                     </div>
                 {% elif active_tab == 'overview' %}
-                    <section class="plan-preview" aria-label="Planning preview">
+                    {% include 'project/trip_alerts.html' %}<details class="planning-disclosure">
+<summary>
+<span>Planning notes &amp; tasks</span>
+<span class="aa-muted">{{ planning_completed }} / {{ planning_count }} done</span>
+<span class="disclosure-arrow" aria-hidden="true">→</span>
+</summary>
+<section class="plan-preview" aria-label="Planning preview">
 
                         <div class="plan-preview-notes">
                             <h3>Planning notes</h3>
@@ -251,18 +233,15 @@
                             <a href="?tab=planning">View all tasks →</a>
                         </div>
                     </section>
-                    {% if can_edit %}
-                        <div class="aa-actions itinerary-add-actions">
-                            <button class="aa-button aa-primary" type="button" data-open-itinerary>+ Add itinerary item</button>
-                            <noscript><a class="aa-button" href="?tab=activities">Add from the item tabs</a></noscript>
-                        </div>
-                    {% endif %}
+</details>
+                    
 
                     <div class="aa-stop-overview">
                         <section class="aa-stop-main">
                             <div class="aa-heading">
                                 <div>
-                                    <h2>Your time in {{ destination.location }}</h2>
+                                    <div class="destination-title-actions">
+<h2>Your time in {{ destination.location }}</h2>{% if can_edit %}<button class="aa-button aa-primary" type="button" data-open-itinerary>+ Add itinerary item</button>{% endif %}</div>
                                     <p class="aa-stop-description">
                                         Your plans, stays, and moments from this destination.
                                     </p>
@@ -283,12 +262,17 @@
                                     {% include 'project/icon.html' with mode='lodging' %}
 
                                     <span>
-                                        <small>Where you're staying</small>
+                                        <small>Your accommodation</small>
                                         <strong>{{ l.location }}</strong>
                                     </span>
 
-                                    <span class="aa-stay-dates">
-                                        {{ l.start_datetime|date:'M j' }} — {{ l.end_datetime|date:'M j' }}
+                                    <span class="event-cost">
+<span class="stay-price-label">Stay total</span>
+<strong>${{ l.price|floatformat:2 }}</strong>
+<span class="booking-status booking-{{ l.booking_status }}">{{ l.get_booking_status_display }}</span>
+</span>
+<span class="aa-stay-dates">
+                                        Check-in {{ l.start_datetime|date:'M j' }} · Check-out {{ l.end_datetime|date:'M j' }}
                                     </span>
 
                                     <span aria-hidden="true">→</span>
@@ -305,7 +289,10 @@
                             <section class="aa-stop-agenda">
                                 <div class="aa-heading">
                                     <h3>A look at your plans</h3>
-                                    <a class="aa-text-action" href="?tab=itinerary">Full itinerary →</a>
+                                    <div class="aa-actions">
+<a class="aa-button aa-small" href="?tab=itinerary">Full itinerary</a>
+<a class="aa-button aa-small" href="?tab=itinerary&amp;layout=map">Map view</a>
+</div>
                                 </div>
 
                                 {% for day in days|slice:':3' %}
@@ -358,12 +345,17 @@
                                                             {% elif event.item_type == 'Activity' %}
                                                                 Activity
                                                             {% else %}
-                                                                Accommodation
+                                                                Accom.
                                                             {% endif %}
                                                         </small>
+
                                                     </span>
 
-                                                    <span class="aa-row-arrow" aria-hidden="true">→</span>
+                                                    <span class="event-cost">
+<strong>${{ i.price|floatformat:2 }}</strong>
+<span class="booking-status booking-{{ i.booking_status }}">{{ i.get_booking_status_display }}</span>
+</span>
+<span class="aa-row-arrow" aria-hidden="true">→</span>
                                                 </a>
                                             {% endwith %}
                                         {% empty %}
@@ -376,29 +368,7 @@
                             </section>
 
                             <!-- journal preview -->
-                            <section class="aa-journal-preview">
-                                <div class="aa-heading">
-                                    <h3>From your journal</h3>
-                                    <a class="aa-text-action" href="?tab=journal">All entries →</a>
-                                </div>
-
-                                {% for j in entries|slice:':1' %}
-                                    <a class="aa-journal-excerpt" href="{% url 'journal' j.pk %}">
-                                        <span class="aa-journal-date">{{ j.timestamp|date:'F j, Y' }}</span>
-                                        <h4>{{ j.title }}</h4>
-                                        <p>{{ j.text|truncatewords:40 }}</p>
-                                        <span class="aa-text-action">Read entry →</span>
-                                    </a>
-                                {% empty %}
-                                    <p class="aa-muted">No journal entries added yet.</p>
-
-                                    {% if can_edit %}
-                                        <a class="aa-text-action" href="{% url 'create_journal' destination.pk %}">
-                                            + Write an entry
-                                        </a>
-                                    {% endif %}
-                                {% endfor %}
-                            </section>
+                            
                         </section>
 
                         <!-- quick summary -->
@@ -449,17 +419,13 @@
                     </div>
 
                 {% elif active_tab == 'itinerary' %}
-                    {% if can_edit %}
-                        <div class="aa-actions itinerary-add-actions">
-                            <button class="aa-button aa-primary" type="button" data-open-itinerary>+ Add itinerary item</button>
-                            <noscript><a class="aa-button" href="?tab=activities">Add from the item tabs</a></noscript>
-                        </div>
-                    {% endif %}
+                    
 
-                    <h2 class="aa-section-heading">Itinerary</h2>
+                    <div class="aa-heading itinerary-title-row">
+<h2 class="aa-section-heading">Your Itinerary</h2>{% if can_edit %}<button class="aa-button aa-primary" type="button" data-open-itinerary>+ Add itinerary item</button>{% endif %}</div>
 
                     <div class="aa-itinerary-scroll">
-                        {% include 'project/timeline.html' %}
+                        {% include 'project/itinerary_map.html' %}
                     </div>
 
                 {% elif active_tab == 'transportation' %}
@@ -555,12 +521,15 @@
                 {% endif %}
             </div>
         </div>
-    </main>
+    {% include 'project/edit_credit.html' with item=destination %}
+</main>
 {% if can_edit %}
 <dialog class="itinerary-picker" id="itinerary-picker" aria-labelledby="itinerary-picker-title">
     <div class="aa-heading">
         <h2 id="itinerary-picker-title">Add to your itinerary</h2>
-        <form method="dialog"><button class="aa-button" aria-label="Close">×</button></form>
+        <form method="dialog">
+<button class="aa-button" aria-label="Close">×</button>
+</form>
     </div>
     <p>What would you like to add to {{ destination.location }}?</p>
     <div class="itinerary-picker-links">
@@ -571,4 +540,5 @@
 </dialog>
 {% endif %}
 {% endblock %}
+
 

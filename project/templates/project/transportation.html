@@ -1,125 +1,84 @@
-<!-- # File: transportation.html
-# Author: Leigh Brown (ljbrown4@bu.edu), 4/15/2026
-# Description: page for a specific transportation during a destination -->
 {% extends 'project/base.html' %}
-
 {% block content %}
-<main class="aa-page aa-detail-page">
-    {% if transportation.last_edited_by %}
-        <p class="edit-credit">
-            Last edited by
-            {{ transportation.last_edited_by.display_name|default:transportation.last_edited_by.user.username }}
-            · {{ transportation.last_edited_at|date:"M j, Y, g:i a" }}
-        </p>
-    {% endif %}
-
-    {% with item=transportation kind='transportation' label='transportation' edit_route='update_transportation' delete_route='delete_transportation' %}
-        <header class="aa-detail-heading">
-            <div>
-                <span class="aa-type">
-                    {% if kind == 'transportation' %}
-                        {% include 'project/icon.html' with mode=item.travel_type %}
-                        {{ item.get_travel_type_display }}
-                    {% else %}
-                        {% include 'project/icon.html' with mode=kind %}
-                        {{ label }}
-                    {% endif %}
-                </span>
-
-                <h1>
-                    {% if kind == 'journal' %}
-                        {{ item.title }}
-                    {% elif kind == 'transportation' %}
-                        Transportation details
-                    {% else %}
-                        {{ item.location }}
-                    {% endif %}
-                </h1>
-
-                {% if kind == 'journal' %}
-                    <p class="aa-muted">{{ item.timestamp }}</p>
-                {% endif %}
-            </div>
-
-            <a class="aa-adventure-link" href="{% url 'adventure' adventure.pk %}">
-                {% if adventure.cover_image %}
-                    <img src="{{ adventure.cover_image.url }}" alt="{{ adventure.title }}">
-                {% endif %}
-
-                <span>
-                    <strong>{{ adventure.title }}</strong>
-                    <span>View adventure →</span>
-                </span>
-            </a>
-        </header>
-
-        {% if can_edit or can_delete %}
-            <div class="aa-actions aa-detail-actions">
-                {% if can_edit %}
-                    <a class="aa-button" href="{% url edit_route item.pk %}">
-                        Edit {{ label }}
-                    </a>
-                {% endif %}
-
-                {% if can_delete %}
-                    {% include 'project/delete_link.html' with route=delete_route pk=item.pk label=label %}
-                {% endif %}
-            </div>
-        {% endif %}
-    {% endwith %}
-
-    <section class="aa-detail-panel">
-        <div class="aa-route">
-            <div>
-                <h2>{{ transportation.location }}</h2>
-                <p>Departure</p>
-                <strong>{{ transportation.start_datetime }}</strong>
-            </div>
-
-            <div class="aa-route-line">
-                {% include 'project/icon.html' with mode=transportation.travel_type %}
-            </div>
-
-            <div>
-                <h2>{{ transportation.final_location }}</h2>
-                <p>Arrival</p>
-                <strong>{{ transportation.end_datetime }}</strong>
-            </div>
-        </div>
-
-        <dl class="aa-facts">
-            <div>
-                <dt>Travel type</dt>
-                <dd>{{ transportation.get_travel_type_display }}</dd>
-            </div>
-
-            <div>
-                <dt>Price</dt>
-                <dd>${{ transportation.price|floatformat:2 }}</dd>
-            </div>
-
-            <div>
-                <dt>Destination</dt>
-                <dd>
-                    <a href="{% url 'destination' transportation.destination.pk %}">
-                        {{ transportation.destination.location }}
-                    </a>
-                </dd>
-            </div>
-        </dl>
-
-        {% if transportation.website %}
-            <div class="itinerary-booking-link">
-                <a class="aa-button" href="{{ transportation.website }}" target="_blank" rel="noopener noreferrer">Open website / booking →</a>
-            </div>
-        {% endif %}
-
-        <section class="aa-notes">
-            <h3>Notes</h3>
-            <div>{{ transportation.notes|default:"No notes added."|linebreaksbr }}</div>
-        </section>
-    </section>
-
-    {% include 'project/more_adventures.html' %}
-</main>
+<main class="aa-page item-detail-page">
+<nav class="item-breadcrumb" aria-label="Trip">
+<a href="{% url 'destination' transportation.destination.pk %}">← {{ transportation.destination.location }}</a>
+<a href="{% url 'adventure' adventure.pk %}">{{ adventure.title }}</a>
+</nav>
+<header class="item-page-heading">
+<div>
+<div class="item-heading-meta">
+<span class="aa-type">{{ transportation.get_travel_type_display }}</span>
+</div>
+<h1>{{ transportation.location }} → {{ transportation.final_location }}</h1>
+<p class="aa-muted">{{ transportation.provider }}{% if transportation.service_number %} · {{ transportation.service_number }}{% endif %}</p>
+</div>
+<div class="aa-actions">{% if can_edit %}<a class="aa-button" href="{% url 'update_transportation' transportation.pk %}">Edit</a>{% endif %}{% if can_delete %}{% include 'project/delete_link.html' with route='delete_transportation' pk=transportation.pk label='transportation' %}{% endif %}</div>
+</header>
+{% include 'project/trip_alerts.html' %}<div class="item-detail-panel">
+<div class="transport-route-strip">
+<div>
+<span class="item-eyebrow">Departure</span>
+<h2>{{ transportation.location }}</h2>
+<p>{{ transportation.start_datetime|date:"M j, Y" }} · {{ transportation.start_datetime|time:"g:i a" }}</p>{% if transportation.departure_address %}<div class="address-directions">
+<span class="item-address">{{ transportation.departure_address }}</span>
+<a class="item-text-link" href="https://www.google.com/maps/search/?api=1&amp;query={{ transportation.departure_address|urlencode }}" target="_blank" rel="noopener noreferrer">{% include 'project/directions_icon.html' %} Directions</a>
+</div>{% endif %}</div>
+<span class="transport-route-line" aria-hidden="true">{% include 'project/icon.html' with mode=transportation.travel_type %} →</span>
+<div>
+<span class="item-eyebrow">Arrival</span>
+<h2>{{ transportation.final_location }}</h2>
+<p>{{ transportation.end_datetime|date:"M j, Y" }} · {{ transportation.end_datetime|time:"g:i a" }}</p>{% if transportation.arrival_address %}<div class="address-directions">
+<span class="item-address">{{ transportation.arrival_address }}</span>
+<a class="item-text-link" href="https://www.google.com/maps/search/?api=1&amp;query={{ transportation.arrival_address|urlencode }}" target="_blank" rel="noopener noreferrer">{% include 'project/directions_icon.html' %} Directions</a>
+</div>{% endif %}</div>
+</div>
+<div class="transport-bottom-grid">
+<section class="item-section">
+<h2>Travel details</h2>
+<dl class="item-facts">
+<div>
+<dt>Company</dt>
+<dd>{{ transportation.provider|default:"Not added" }}</dd>
+</div>
+<div>
+<dt>Number</dt>
+<dd>{{ transportation.service_number|default:"Not added" }}</dd>
+</div>{% if transportation.seat %}<div>
+<dt>Seat / carriage</dt>
+<dd>{{ transportation.seat }}</dd>
+</div>{% endif %}{% if transportation.travel_class %}<div>
+<dt>Class</dt>
+<dd>{{ transportation.travel_class }}</dd>
+</div>{% endif %}{% if transportation.departure_terminal %}<div>
+<dt>Departure terminal</dt>
+<dd>{{ transportation.departure_terminal }}</dd>
+</div>{% endif %}{% if transportation.arrival_terminal %}<div>
+<dt>Arrival terminal</dt>
+<dd>{{ transportation.arrival_terminal }}</dd>
+</div>{% endif %}{% if transportation.baggage %}<div>
+<dt>Baggage</dt>
+<dd>{{ transportation.baggage }}</dd>
+</div>{% endif %}</dl>
+</section>
+<section class="item-section">
+<h2>Booking</h2>
+<div class="booking-price-line">
+<strong>${{ transportation.price|floatformat:2 }}</strong>
+<span class="booking-status booking-{{ transportation.booking_status }}">{{ transportation.get_booking_status_display }}</span>
+</div>{% if transportation.website %}<a class="aa-button aa-small" href="{{ transportation.website }}" target="_blank" rel="noopener noreferrer">View booking ↗</a>{% endif %}</section>
+</div>{% if transportation.boarding_instructions %}{% include 'project/booking_deadlines.html' with item=transportation %}<section class="item-notes">
+<h2>Boarding instructions</h2>
+<div>{{ transportation.boarding_instructions|linebreaksbr }}</div>
+</section>{% endif %}{% if transportation.lounge_notes %}<section class="item-notes">
+<h2>Lounge notes</h2>
+<div>{{ transportation.lounge_notes|linebreaksbr }}</div>
+</section>{% endif %}<section class="item-notes">
+<h2>Notes</h2>
+<div>{{ transportation.notes|default:"No notes added."|linebreaksbr }}</div>
+</section>
+</div>
+{% if transportation.travel_type == 'flight' %}{% include 'project/flight_panel.html' %}{% endif %}
+{% include 'project/edit_credit.html' with item=transportation %}
+{% include 'project/more_adventures.html' %}</main>
 {% endblock %}
