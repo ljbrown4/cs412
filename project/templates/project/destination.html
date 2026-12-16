@@ -2,6 +2,7 @@
 # Author: Leigh Brown (ljbrown4@bu.edu), 4/15/2026
 # Description: a specific destination's dashboard page -->
 {% extends 'project/base.html' %}
+{% load map_settings %}
 
 {% block content %}
     {% if cover %}
@@ -268,7 +269,7 @@
 
                                     <span class="event-cost">
 <span class="stay-price-label">Stay total</span>
-<strong>${{ l.price|floatformat:2 }}</strong>
+<strong>${{ l.price|money }}</strong>
 <span class="booking-status booking-{{ l.booking_status }}">{{ l.get_booking_status_display }}</span>
 </span>
 <span class="aa-stay-dates">
@@ -312,6 +313,7 @@
                                                     {% url 'lodging' i.pk as item_url %}
                                                 {% endif %}
 
+                                                {% include 'project/route_link.html' %}
                                                 <a class="aa-stop-plan" href="{{ item_url }}">
                                                     <span class="aa-stop-plan-time">
                                                         {% if i.start_datetime.date < day.date %}
@@ -352,7 +354,7 @@
                                                     </span>
 
                                                     <span class="event-cost">
-<strong>${{ i.price|floatformat:2 }}</strong>
+<strong>${{ i.price|money }}</strong>
 <span class="booking-status booking-{{ i.booking_status }}">{{ i.get_booking_status_display }}</span>
 </span>
 <span class="aa-row-arrow" aria-hidden="true">→</span>

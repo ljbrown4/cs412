@@ -19,7 +19,7 @@
                 <div>
                     <h2>Plan the trip. Keep the memory.</h2>
                     <p>
-                        Organize destinations, transportation, lodging, activities,
+                        Organize destinations, transportation, accommodation, activities,
                         journal entries, and pictures all in one place.
                     </p>
                 </div>
@@ -40,9 +40,11 @@
 
                     {% for field in form.visible_fields %}
                         <div class="af-field">
-                            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                            {% if field.field.widget.input_type != 'checkbox' %}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{% endif %}
 
-                            {% if field.field.widget.input_type == 'password' %}
+                            {% if field.field.widget.input_type == 'checkbox' %}
+                                <label class="remember-login">{{ field }} <span>{{ field.label }}</span></label>
+                            {% elif field.field.widget.input_type == 'password' %}
                                 <div class="af-password">
                                     {{ field }}
                                     <button type="button" data-password-toggle

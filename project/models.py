@@ -417,11 +417,14 @@ class Activity(ItineraryItem):
 class Lodging(ItineraryItem):
     '''class that encapsulates data for accommodations for a destination'''
 
+    TYPE_CHOICES = [('hotel', 'Hotel'), ('airbnb', 'Airbnb'), ('apartment', 'Apartment'), ('hostel', 'Hostel'), ('guesthouse', 'Guesthouse'), ('resort', 'Resort'), ('camping', 'Camping'), ('other', 'Other')]
+    accommodation_type = models.CharField(max_length=20, choices=TYPE_CHOICES, blank=True)
+
     AMENITY_CHOICES = [('wifi', 'Wi-Fi'), ('parking', 'Parking'), ('air_conditioning', 'Air conditioning'), ('kitchen', 'Kitchen'), ('laundry', 'Laundry'), ('pool', 'Pool'), ('gym', 'Gym'), ('elevator', 'Elevator'), ('luggage_storage', 'Luggage storage')]
     address = models.CharField(max_length=300, blank=True)
-    late_checkin = models.BooleanField('Late check-in', default=False)
-    late_checkin_time = models.TimeField('Late check-in time', null=True, blank=True)
-    late_checkin_instructions = models.TextField('Late check-in instructions', blank=True)
+    late_checkout = models.BooleanField('Late check-out', default=False)
+    late_checkout_time = models.TimeField('Late check-out time', null=True, blank=True)
+    late_checkout_instructions = models.TextField('Late check-out instructions', blank=True)
     room_type = models.CharField(max_length=100, blank=True)
     contact_phone = models.CharField('Property phone', max_length=50, blank=True)
     contact_email = models.EmailField('Property email', blank=True)
@@ -436,7 +439,7 @@ class Lodging(ItineraryItem):
 
     def __str__(self):
         '''return string rep of this destination'''
-        return f'lodging for destination {self.destination.location} at {self.location}'
+        return f'accommodation for destination {self.destination.location} at {self.location}'
 
     def get_absolute_url(self):
         return reverse('lodging', args=[self.pk])

@@ -1,4 +1,5 @@
 {% extends 'project/base.html' %}
+{% load map_settings %}
 {% block content %}
 <main class="aa-page item-detail-page">
 <nav class="item-breadcrumb" aria-label="Trip">
@@ -20,60 +21,33 @@
 <div>
 <span class="item-eyebrow">Departure</span>
 <h2>{{ transportation.location }}</h2>
-<p>{{ transportation.start_datetime|date:"M j, Y" }} · {{ transportation.start_datetime|time:"g:i a" }}</p>{% if transportation.departure_address %}<div class="address-directions">
-<span class="item-address">{{ transportation.departure_address }}</span>
-<a class="item-text-link" href="https://www.google.com/maps/search/?api=1&amp;query={{ transportation.departure_address|urlencode }}" target="_blank" rel="noopener noreferrer">{% include 'project/directions_icon.html' %} Directions</a>
-</div>{% endif %}</div>
+<p>{{ transportation.start_datetime|date:"M j, Y" }} · {{ transportation.start_datetime|time:"g:i a" }}</p>{% include 'project/detail_address.html' with address=transportation.departure_address %}</div>
 <span class="transport-route-line" aria-hidden="true">{% include 'project/icon.html' with mode=transportation.travel_type %} →</span>
 <div>
 <span class="item-eyebrow">Arrival</span>
 <h2>{{ transportation.final_location }}</h2>
-<p>{{ transportation.end_datetime|date:"M j, Y" }} · {{ transportation.end_datetime|time:"g:i a" }}</p>{% if transportation.arrival_address %}<div class="address-directions">
-<span class="item-address">{{ transportation.arrival_address }}</span>
-<a class="item-text-link" href="https://www.google.com/maps/search/?api=1&amp;query={{ transportation.arrival_address|urlencode }}" target="_blank" rel="noopener noreferrer">{% include 'project/directions_icon.html' %} Directions</a>
-</div>{% endif %}</div>
+<p>{{ transportation.end_datetime|date:"M j, Y" }} · {{ transportation.end_datetime|time:"g:i a" }}</p>{% include 'project/detail_address.html' with address=transportation.arrival_address %}</div>
 </div>
 <div class="transport-bottom-grid">
 <section class="item-section">
 <h2>Travel details</h2>
 <dl class="item-facts">
-<div>
+<div{% if not transportation.provider %} class="detail-missing"{% endif %}>
 <dt>Company</dt>
-<dd>{{ transportation.provider|default:"Not added" }}</dd>
+<dd{% if not transportation.provider %} class="detail-missing"{% endif %}>{{ transportation.provider|default:"Not added" }}</dd>
 </div>
-<div>
+<div{% if not transportation.service_number %} class="detail-missing"{% endif %}>
 <dt>Number</dt>
-<dd>{{ transportation.service_number|default:"Not added" }}</dd>
-</div>{% if transportation.seat %}<div>
-<dt>Seat / carriage</dt>
-<dd>{{ transportation.seat }}</dd>
-</div>{% endif %}{% if transportation.travel_class %}<div>
-<dt>Class</dt>
-<dd>{{ transportation.travel_class }}</dd>
-</div>{% endif %}{% if transportation.departure_terminal %}<div>
-<dt>Departure terminal</dt>
-<dd>{{ transportation.departure_terminal }}</dd>
-</div>{% endif %}{% if transportation.arrival_terminal %}<div>
-<dt>Arrival terminal</dt>
-<dd>{{ transportation.arrival_terminal }}</dd>
-</div>{% endif %}{% if transportation.baggage %}<div>
-<dt>Baggage</dt>
-<dd>{{ transportation.baggage }}</dd>
-</div>{% endif %}</dl>
+<dd{% if not transportation.service_number %} class="detail-missing"{% endif %}>{{ transportation.service_number|default:"Not added" }}</dd>
+</div>{% include 'project/detail_fact.html' with label='Seat / carriage' value=transportation.seat %}{% include 'project/detail_fact.html' with label='Class' value=transportation.travel_class %}{% include 'project/detail_fact.html' with label='Departure terminal' value=transportation.departure_terminal %}{% include 'project/detail_fact.html' with label='Arrival terminal' value=transportation.arrival_terminal %}{% include 'project/detail_fact.html' with label='Baggage' value=transportation.baggage %}</dl>
 </section>
 <section class="item-section">
 <h2>Booking</h2>
 <div class="booking-price-line">
-<strong>${{ transportation.price|floatformat:2 }}</strong>
+<strong>${{ transportation.price|money }}</strong>
 <span class="booking-status booking-{{ transportation.booking_status }}">{{ transportation.get_booking_status_display }}</span>
-</div>{% if transportation.website %}<a class="aa-button aa-small" href="{{ transportation.website }}" target="_blank" rel="noopener noreferrer">View booking ↗</a>{% endif %}</section>
-</div>{% if transportation.boarding_instructions %}{% include 'project/booking_deadlines.html' with item=transportation %}<section class="item-notes">
-<h2>Boarding instructions</h2>
-<div>{{ transportation.boarding_instructions|linebreaksbr }}</div>
-</section>{% endif %}{% if transportation.lounge_notes %}<section class="item-notes">
-<h2>Lounge notes</h2>
-<div>{{ transportation.lounge_notes|linebreaksbr }}</div>
-</section>{% endif %}<section class="item-notes">
+</div>{% if transportation.website %}<a class="aa-button aa-small" href="{{ transportation.website }}" target="_blank" rel="noopener noreferrer">View booking ↗</a>{% else %}<span class="aa-button aa-small is-disabled" aria-disabled="true">View booking</span>{% endif %}</section>
+</div>{% include 'project/booking_deadlines.html' with item=transportation %}<div class="detail-notes-grid">{% include 'project/detail_notes.html' with title='Boarding instructions' value=transportation.boarding_instructions %}{% include 'project/detail_notes.html' with title='Lounge notes' value=transportation.lounge_notes %}</div><section class="item-notes{% if not transportation.notes %} detail-missing{% endif %}">
 <h2>Notes</h2>
 <div>{{ transportation.notes|default:"No notes added."|linebreaksbr }}</div>
 </section>

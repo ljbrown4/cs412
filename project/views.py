@@ -36,7 +36,7 @@ from django.template.loader import render_to_string
 from django.utils.decorators import method_decorator
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.cache import never_cache
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlencode
 import logging
 import uuid
 
@@ -105,19 +105,50 @@ def log_edit(item, profile, before, action='edited'):
         object_type=item._meta.model_name, object_id=item.pk, object_name=name, action=action,
         before={field: before.get(field) for field in sorted(changed)}, after={field: after.get(field) for field in sorted(changed)})
 
+def route_location(item, arrival=False):
+    '''use the saved address, falling back to the named location'''
+    if isinstance(item, Transportation):
+        return (item.arrival_address or item.final_location) if arrival else (item.departure_address or item.location)
+    return ', '.join(filter(None, [item.address or item.location, item.destination.city, item.destination.get_country_display()]))
+
+
 def make_days(start, end, items):
-    '''Date navigation includes empty days and events spanning several days.'''
+    '''group events and link consecutive stops within each day'''
     grouped = OrderedDict()
     day = start
     while day <= end:
         grouped[day] = []
         day += timedelta(days=1)
-    for item in items:
-        kind = 'Transportation' if isinstance(item, Transportation) else 'Activity' if isinstance(item, Activity) else 'Lodging'
+    for item in sorted(items, key=lambda item: (item.start_datetime, item._meta.model_name, item.pk)):
+        kind = 'Transportation' if isinstance(item, Transportation) else 'Activity' if isinstance(item, Activity) else 'Accommodation'
         for day in grouped:
             if item.start_datetime.date() <= day <= item.end_datetime.date():
                 grouped[day].append({'item': item, 'item_type': kind})
+    for day, events in grouped.items():
+        previous = None
+        for event in events:
+            item = event['item']
+            if item.booking_status == 'cancelled':
+                continue
+            if previous:
+                origin, destination = route_location(previous, arrival=True), route_location(item)
+                if origin and destination and origin.casefold() != destination.casefold():
+                    event['route_url'] = 'https://www.google.com/maps/dir/?' + urlencode({'api': 1, 'origin': origin, 'destination': destination})
+                    event['route_from'] = previous.final_location if isinstance(previous, Transportation) else previous.location
+                    event['route_to'] = item.location
+            previous = item
     return [{'date': day, 'events': events} for day, events in grouped.items()]
+
+
+class ArchiveLoginView(auth_views.LoginView):
+    '''keep an optional login for thirty days'''
+    template_name = 'project/login.html'
+    authentication_form = ArchiveLoginForm
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        self.request.session.set_expiry(60 * 60 * 24 * 30 if form.cleaned_data['remember_me'] else 0)
+        return response
 
 
 class ConfirmationMixin:
@@ -487,9 +518,8 @@ class AdventureDetailView(AdventureAccessMixin, DetailView):
         packing = adventure.get_all_packing_list()
         profile = self.get_profile()
 
-        expenses = 0.0
-        for i in itinerary:
-            expenses += i.price
+        budget_summary = budget_data(adventure)
+        expenses = budget_summary['totals']['total']
 
         #looked this up online so that i could group the itinerary by day
         grouped_itinerary = OrderedDict()
@@ -516,7 +546,7 @@ class AdventureDetailView(AdventureAccessMixin, DetailView):
             elif isinstance(item, Activity):
                 item_type = 'Activity'
             else:
-                item_type = 'Lodging'
+                item_type = 'Accommodation'
 
             curr_day = start_day #go through each day this activity, lodging, or transportation spans and add this event to it as well
             while curr_day <= end_day:
@@ -600,7 +630,7 @@ class AdventureDetailView(AdventureAccessMixin, DetailView):
             context['journal_groups'] = [{'destination': destination, 'entries': entries_by_destination.get(destination.pk, [])} for destination in destinations]
 
         context['itinerary_map'] = itinerary_map(itinerary)
-        context['budget_data'] = budget_data(adventure)
+        context['budget_data'] = budget_summary
         context.update({'budget': context['budget_data'], 'expense_form': BudgetExpenseForm(), 'target_form': BudgetTargetForm(), 'payment_errors': {}, 'editing_expense': None, 'budget_action': reverse('adventure_budget', args=[adventure.pk])})
         return context
 
@@ -1008,7 +1038,7 @@ class DestinationDetailView(AdventureAccessMixin, DetailView):
             elif isinstance(item, Activity):
                 item_type = 'Activity'
             else:
-                item_type = 'Lodging'
+                item_type = 'Accommodation'
 
             grouped_itinerary[day].append({
                 'item': item,
@@ -3017,6 +3047,8 @@ def edit_display(model, name, value):
     except FieldDoesNotExist:
         return str(value)
 
+    if name in ['price', 'budget', 'planned_cost', 'actual_cost', 'amount_paid', 'amount']:
+        return '$' + format(Decimal(str(value)), ',.2f')
     if name == 'amenities':
         labels = dict(Lodging.AMENITY_CHOICES)
         return ', '.join(labels.get(item, item) for item in value) or 'None selected'
@@ -3147,12 +3179,80 @@ class AdventureBudgetView(AdventureDetailView):
         context.update({'profile': profile, 'pfp': profile.profile_image, 'search_icon': reverse('search'), 'adventure': self.access_adventure, 'budget': budget_data(self.access_adventure), 'expense_form': BudgetExpenseForm(), 'target_form': BudgetTargetForm(), 'active_tab': 'expenses', 'budget_action': reverse('adventure_budget', args=[self.access_adventure.pk]), 'back_url': reverse('adventure', args=[self.access_adventure.pk])})
         return context
 
+    def save_all(self, request, adventure):
+        '''validate every budget row before saving the submitted changes'''
+        try:
+            rows = json.loads(request.POST.get('rows', '[]'))
+            targets = json.loads(request.POST.get('targets', '[]'))
+        except (ValueError, TypeError):
+            return JsonResponse({'errors': ['The budget could not be read. Please reload and try again.']}, status=400)
+        if not isinstance(rows, list) or not isinstance(targets, list) or len(rows) > 250 or len(targets) > 20:
+            return JsonResponse({'errors': ['Too many rows or invalid budget data.']}, status=400)
+        pending, pending_targets, errors, seen = [], [], [], set()
+        for index, row in enumerate(rows, 1):
+            if not isinstance(row, dict) or any(not isinstance(value, (str, int, float, type(None))) for value in row.values()):
+                return JsonResponse({'errors': ['Invalid expense row.']}, status=400)
+            kind, item_id = row.get('kind'), str(row.get('item_id', ''))
+            if kind not in ['new_extra', 'extra', 'transportation', 'lodging', 'activity']:
+                raise Http404()
+            if kind != 'new_extra' and (not item_id.isdecimal() or (kind, item_id) in seen):
+                raise Http404()
+            seen.add((kind, item_id))
+            if kind in ['new_extra', 'extra']:
+                item = BudgetExpense(adventure=adventure) if kind == 'new_extra' else get_object_or_404(BudgetExpense, pk=item_id, adventure=adventure)
+                form = BudgetExpenseForm(row, instance=item)
+            else:
+                model = {'transportation': Transportation, 'lodging': Lodging, 'activity': Activity}[kind]
+                item = get_object_or_404(model, pk=item_id, destination__adventure=adventure)
+                if item.booking_status == 'not_needed':
+                    errors.append(f'Row {index}: no booking is needed, so this item has no budget payment action.')
+                    continue
+                if item.booking_status == 'confirmed':
+                    row['amount_paid'] = row.get('price', '')
+                form = BudgetPaymentForm(row)
+            if form.is_valid():
+                if kind not in ['new_extra', 'extra'] and form.cleaned_data['amount_paid'] > form.cleaned_data['price']:
+                    form.add_error('amount_paid', 'Paid cannot exceed the price.')
+            if form.errors:
+                errors.extend(f"Row {index}: {message}" for messages in form.errors.values() for message in messages)
+            else:
+                pending.append((kind, item, form))
+        categories = set()
+        for row in targets:
+            if not isinstance(row, dict) or set(row) != {'category', 'amount'} or any(not isinstance(value, str) for value in row.values()):
+                return JsonResponse({'errors': ['Invalid category limit.']}, status=400)
+            form = BudgetTargetForm(row)
+            if form.is_valid() and row['category'] not in categories:
+                categories.add(row['category'])
+                pending_targets.append(form.cleaned_data)
+            else:
+                errors.append('Check the category limits; categories must be valid and unique, with a nonnegative amount.')
+        unchanged = sum(adventure.budget_targets.exclude(category__in=categories).values_list('amount', flat=True), Decimal(0))
+        if unchanged + sum((row['amount'] for row in pending_targets), Decimal(0)) > Decimal(str(adventure.budget)):
+            errors.append('Category limits cannot exceed the adventure budget. Increase the budget or reduce a limit.')
+        if errors:
+            return JsonResponse({'errors': errors}, status=400)
+        for kind, item, form in pending:
+            if kind in ['new_extra', 'extra']:
+                form.save()
+            else:
+                before = edit_values(item)
+                item.price, item.amount_paid, item.actual_cost = form.cleaned_data['price'], form.cleaned_data['amount_paid'], None
+                item.last_edited_by = self.get_profile()
+                item.save()
+                log_edit(item, self.get_profile(), before)
+        for row in pending_targets:
+            adventure.budget_targets.update_or_create(category=row['category'], defaults={'amount': row['amount']})
+        return JsonResponse({'url': reverse('adventure', args=[adventure.pk]) + '?tab=expenses'})
+
     def post(self, request, *args, **kwargs):
         if self.access_role not in ['owner', 'editor']:
             raise Http404()
         adventure = self.access_adventure
         self.object = adventure
         action = request.POST.get('action')
+        if action == 'bulk':
+            return self.save_all(request, adventure)
         if action in ['delete', 'edit_extra', 'payment'] and not request.POST.get('item_id', '').isdecimal():
             raise Http404()
         context = self.get_context_data(**kwargs)
@@ -3185,6 +3285,9 @@ class AdventureBudgetView(AdventureDetailView):
             if not model:
                 raise Http404()
             item = get_object_or_404(model, pk=request.POST.get('item_id'), destination__adventure=adventure)
+            if item.booking_status == 'not_needed':
+                context['payment_errors'] = 'No booking is needed, so this item has no budget payment action.'
+                return self.render_to_response(context, status=400)
             payment_values = request.POST.copy()
             mark_paid = payment_values.get('booked_paid') == 'yes'
             if mark_paid or item.booking_status == 'confirmed':

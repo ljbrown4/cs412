@@ -1,4 +1,5 @@
 {% extends 'project/base.html' %}
+{% load map_settings %}
 
 {% block content %}
 <main class="itinerary-print-page trip-print-page">
@@ -84,7 +85,7 @@
                             {% if item.price != None %}
                                 <div>
                                     <dt>Price</dt>
-                                    <dd>${{ item.price|floatformat:2 }}</dd>
+                                    <dd>${{ item.price|money }}</dd>
                                 </div>
                             {% endif %}
                             <div>
@@ -133,6 +134,7 @@
 <dt>Arrival terminal</dt>
 <dd>{{ item.arrival_terminal }}</dd>
 </div>{% endif %}
+                            {% if item.accommodation_type %}<div><dt>Accommodation type</dt><dd>{{ item.get_accommodation_type_display }}</dd></div>{% endif %}
                             {% if item.room_type %}<div>
 <dt>Room</dt>
 <dd>{{ item.room_type }}</dd>
@@ -141,9 +143,9 @@
 <dt>Property phone</dt>
 <dd>{{ item.contact_phone }}</dd>
 </div>{% endif %}
-                            {% if item.late_checkin %}<div>
-<dt>Late check-in</dt>
-<dd>{{ item.late_checkin_time|time:'g:i a' }} {{ item.late_checkin_instructions }}</dd>
+                            {% if item.late_checkout %}<div>
+<dt>Late check-out</dt>
+<dd>{{ item.late_checkout_time|time:'g:i a' }} {{ item.late_checkout_instructions }}</dd>
 </div>{% endif %}
                             {% if item.website %}<div>
 <dt>Website / booking</dt>
@@ -190,13 +192,13 @@
 <section data-print-section="budget">
 <h2>Budget</h2>
 <div class="trip-print-metrics">
-<span>Budget <strong>${{ adventure.budget|floatformat:2 }}</strong>
+<span>Budget <strong>${{ adventure.budget|money }}</strong>
 </span>
-<span>Total planned <strong>${{ trip_packet.budget.totals.total|floatformat:2 }}</strong>
+<span>Total planned <strong>${{ trip_packet.budget.totals.total|money }}</strong>
 </span>
-<span>Paid <strong>${{ trip_packet.budget.totals.paid|floatformat:2 }}</strong>
+<span>Paid <strong>${{ trip_packet.budget.totals.paid|money }}</strong>
 </span>
-<span>Remaining <strong>${{ trip_packet.budget.totals.remaining|floatformat:2 }}</strong>
+<span>Remaining <strong>${{ trip_packet.budget.totals.remaining|money }}</strong>
 </span>
 </div>
 <table class="trip-print-table">
@@ -212,9 +214,9 @@
 <tbody>{% for row in trip_packet.budget.rows %}<tr>
 <td>{{ row.title }}</td>
 <td>{{ row.status_label }}</td>
-<td>${{ row.cost|floatformat:2 }}</td>
-<td>${{ row.paid|floatformat:2 }}</td>
-<td>${{ row.due|floatformat:2 }}</td>
+<td>${{ row.cost|money }}</td>
+<td>${{ row.paid|money }}</td>
+<td>${{ row.due|money }}</td>
 </tr>{% endfor %}</tbody>
 </table>
 </section>

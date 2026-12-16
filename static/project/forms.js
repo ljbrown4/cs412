@@ -130,8 +130,8 @@
         updateTravel();
         type.addEventListener('change', updateTravel);
     }
-    const late = document.getElementById('id_late_checkin');
-    const section = document.querySelector('[data-late-checkin]');
+    const late = document.getElementById('id_late_checkout');
+    const section = document.querySelector('[data-late-checkout]');
     if (late && section) {
         const updateLate = () => {
             section.hidden = !late.checked;

@@ -225,6 +225,8 @@ window.confirmAction = (message, title = 'Confirm action', label = 'Continue') =
         return [field.name, field.value];
     }));
 
+    const approvedSaves = new WeakSet();
+    const awaitingSaves = new WeakSet();
     const changed = form => invalidForms.has(form) || snapshot(form) !== forms.get(form);
     const dirtyForms = () => Array.from(forms.keys()).filter(form => form.isConnected && !form.hasAttribute('data-ignore-unsaved') && changed(form));
 
@@ -254,19 +256,43 @@ window.confirmAction = (message, title = 'Confirm action', label = 'Continue') =
         updateWarning();
     };
 
+    document.addEventListener('click', async event => {
+        const link = event.target.closest('a[href]');
+        if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target === '_blank' || link.hasAttribute('download') || link.matches('[hx-get], [data-local-form], [data-quick-form]')) return;
+        const target = new URL(link.href, location.href);
+        if (!['http:', 'https:'].includes(target.protocol) || target.pathname === location.pathname && target.search === location.search || submitting || !dirtyForms().length) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (await window.confirmAction('Leave this page without saving your changes?', 'Unsaved changes', 'Leave without saving')) {
+            submitting = true;
+            location.assign(target.href);
+        }
+    }, true);
+    document.addEventListener('budget:saved', () => { submitting = true; });
     document.addEventListener('input', updateWarning);
     document.addEventListener('change', updateWarning);
     document.addEventListener('reset', () => setTimeout(updateWarning, 0));
 
-    document.addEventListener('submit', event => {
+    document.addEventListener('submit', async event => {
         const form = event.target;
         if (!(form instanceof HTMLFormElement)) return;
+        if (form.hasAttribute('data-budget-draft')) return;
         const otherChanges = dirtyForms().filter(item => item !== form);
-        if (otherChanges.length && !window.confirm('You have unsaved changes in another form on this page. Continue without saving them?')) {
+        if (otherChanges.length && !form.dataset.confirm && !approvedSaves.has(form)) {
             event.preventDefault();
             event.stopImmediatePropagation();
+            if (awaitingSaves.has(form)) return;
+            awaitingSaves.add(form);
+            const button = event.submitter;
+            const accepted = await window.confirmAction('Other rows or forms have unsaved changes. Save all changes to keep them, or continue saving only this form?', 'Unsaved changes', 'Save this form only');
+            awaitingSaves.delete(form);
+            if (accepted && form.isConnected) {
+                approvedSaves.add(form);
+                form.requestSubmit(button || undefined);
+            }
             return;
         }
+        approvedSaves.delete(form);
         // Saving this form should not show a leave-page warning.
         submitting = true;
         queueMicrotask(() => {
@@ -437,12 +463,12 @@ window.confirmAction = (message, title = 'Confirm action', label = 'Continue') =
             dot.style.backgroundColor = color;
             dot.className = 'chart-key-dot';
             li.append(dot);
-            li.append(document.createTextNode(`${row.label}: $${Number(row.total).toFixed(2)}`));
+            li.append(document.createTextNode(`${row.label}: $${Number(row.total).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`));
             legend.append(li);
         });
         const donut = root.querySelector('.budget-donut');
         donut.style.background = stops.length ? `conic-gradient(${stops.join(',')})` : '#e9e3ef';
-        donut.setAttribute('aria-label', rows.length ? rows.map(row => `${row.label}: ${Number(row.total).toFixed(2)} dollars`).join('; ') : 'No costs entered');
+        donut.setAttribute('aria-label', rows.length ? rows.map(row => `${row.label}: ${Number(row.total).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})} dollars`).join('; ') : 'No costs entered');
         root.querySelectorAll('[data-chart-mode]').forEach(button => button.addEventListener('click', () => {
             const showDonut = button.dataset.chartMode === 'donut';
             root.querySelector('[data-bars-panel]').hidden = showDonut;
@@ -475,7 +501,7 @@ window.confirmAction = (message, title = 'Confirm action', label = 'Continue') =
             paid = row.querySelector('[data-auto-paid]');
         if (input && paid) input.addEventListener('input', () => {
             const value = Number(input.value);
-            if (Number.isFinite(value) && value >= 0) paid.textContent = '$' + value.toFixed(2);
+            if (Number.isFinite(value) && value >= 0) paid.textContent = '$' + value.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
         });
     });
 })();
@@ -722,3 +748,85 @@ window.confirmAction = (message, title = 'Confirm action', label = 'Continue') =
         });
     }
 })();
+
+// Keep currency inputs machine-readable and consistently show cents.
+(() => {
+    const names = new Set(['price', 'budget', 'amount', 'amount_paid', 'actual_cost', 'planned_cost']);
+    const format = input => {
+        if (input instanceof HTMLInputElement && input.type === 'number' && names.has(input.name) && input.value !== '' && Number.isFinite(Number(input.value))) input.value = Number(input.value).toFixed(2);
+    };
+    document.querySelectorAll('input[type=number]').forEach(format);
+    document.addEventListener('focusout', event => format(event.target));
+})();
+
+// Stage several expenses and save costs/category limits in one request.
+(() => {
+    const root = document.querySelector('.budget-workspace');
+    if (!root) return;
+    const bulk = root.querySelector('#budget-save-all');
+    if (!bulk) return;
+    const save = root.querySelector('[data-budget-save-all]');
+    const status = root.querySelector('[data-budget-save-status]');
+    let counter = 0;
+    root.querySelector('[data-budget-add-row]').addEventListener('click', () => {
+        const template = document.createElement('template');
+        template.innerHTML = root.querySelector('#budget-draft-row').innerHTML.replaceAll('__row__', String(++counter));
+        const row = template.content.firstElementChild;
+        root.querySelector('[data-budget-rows]').append(row);
+        root.querySelector('[data-budget-rows] tr:not([data-budget-row])')?.remove();
+        row.querySelector('[name=title]').focus();
+    });
+    root.addEventListener('click', async event => {
+        const button = event.target.closest('[data-budget-remove-row]');
+        if (!button) return;
+        if (await window.confirmAction('Remove this unsaved expense row?', 'Remove expense row', 'Remove row')) button.closest('tr').remove();
+    });
+    root.addEventListener('submit', event => {
+        if (!event.target.matches('[data-budget-draft]')) return;
+        event.preventDefault();
+        save.click();
+    });
+    save.addEventListener('click', async () => {
+        if (save.disabled) return;
+        const rows = [], targets = [];
+        for (const row of root.querySelectorAll('tr[data-budget-row]')) {
+            const form = document.getElementById(row.dataset.budgetRow);
+            if (!form.reportValidity()) return;
+            rows.push(Object.fromEntries(new FormData(form)));
+        }
+        for (const form of root.querySelectorAll('form[id^=target-]')) {
+            const values = Object.fromEntries(new FormData(form));
+            if (values.amount === '') continue;
+            if (!form.reportValidity()) return;
+            targets.push({category:values.category, amount:values.amount});
+        }
+        const data = new FormData(bulk);
+        data.set('rows', JSON.stringify(rows));
+        data.set('targets', JSON.stringify(targets));
+        save.disabled = true;
+        status.textContent = 'Saving changes…';
+        try {
+            const response = await fetch(bulk.getAttribute('action'), {method:'POST', body:data, headers:{'X-Requested-With':'XMLHttpRequest'}});
+            const result = await response.json();
+            if (!response.ok) {
+                status.textContent = (result.errors || ['Changes could not be saved.']).join(' ');
+                status.setAttribute('role', 'alert');
+                return;
+            }
+            document.dispatchEvent(new Event('budget:saved'));
+            location.assign(result.url);
+        } catch {
+            status.textContent = 'The save could not be confirmed. Keep this page open and check your connection before retrying.';
+            status.setAttribute('role', 'alert');
+        } finally { save.disabled = false; }
+    });
+})();
+
+document.querySelector('[data-save-limits]')?.addEventListener('click', () => {
+    document.querySelector('[data-budget-save-all]')?.click();
+});
+
+document.querySelectorAll('[data-bar-width]').forEach(bar => {
+    const width = Number(bar.dataset.barWidth);
+    bar.style.width = `${Number.isFinite(width) ? Math.max(0, Math.min(100, width)) : 0}%`;
+});

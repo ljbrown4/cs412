@@ -2,6 +2,7 @@
 # Author: Leigh Brown (ljbrown4@bu.edu), 4/15/2026
 # Description: a specific adventure's dashboard page -->
 {% extends 'project/base.html' %}
+{% load map_settings %}
 
 {% block content %}
     {% if cover %}
@@ -80,12 +81,12 @@
                             <div class="aa-summary-metrics">
                                 <div>
                                     <span>Budget</span>
-                                    <strong>${{ adventure.budget|floatformat:2 }}</strong>
+                                    <strong>${{ adventure.budget|money }}</strong>
                                 </div>
 
                                 <div>
                                     <span>Expenses</span>
-                                    <strong>${{ expenses|floatformat:2 }}</strong>
+                                    <strong>${{ expenses|money }}</strong>
                                 </div>
                             </div>
 
@@ -310,20 +311,20 @@
                     <div class="aa-budget">
                         <div>
                             <span>Adventure budget</span>
-                            <strong>${{ adventure.budget|floatformat:2 }}</strong>
+                            <strong>${{ adventure.budget|money }}</strong>
                         </div>
 
                         <div>
                             <span>Total planned cost</span>
-                            <strong>${{ budget_data.totals.total|floatformat:2 }}</strong>
+                            <strong>${{ budget_data.totals.total|money }}</strong>
                         </div>
 <div>
 <span>Paid</span>
-<strong>${{ budget_data.totals.paid|floatformat:2 }}</strong>
+<strong>${{ budget_data.totals.paid|money }}</strong>
 </div>
 <div>
 <span>Remaining</span>
-<strong>${{ budget_data.totals.remaining|floatformat:2 }}</strong>
+<strong>${{ budget_data.totals.remaining|money }}</strong>
 </div>
                     </div>
 
@@ -337,7 +338,7 @@
                                         + Add itinerary item
                                     </button>
                                 </div>
-                            {% endif %}<a class="aa-text-action" href="?tab=itinerary">Full itinerary →</a>
+                            {% endif %}<a class="aa-text-action" href="?tab=itinerary">Full itinerary</a>
 <a class="aa-button aa-small" href="?tab=itinerary&amp;layout=map">Map view</a>
 </div>
                             </div>
@@ -362,6 +363,7 @@
                                                     {% url 'lodging' i.pk as item_url %}
                                                 {% endif %}
 
+                                                {% include 'project/route_link.html' %}
                                                 <a class="aa-agenda-item" href="{{ item_url }}">
                                                     <span class="aa-agenda-icon">
                                                         {% if event.item_type == 'Transportation' %}
@@ -393,7 +395,7 @@
                                                     </span>
 
                                                     <span class="event-cost">
-<strong>${{ i.price|floatformat:2 }}</strong>
+<strong>${{ i.price|money }}</strong>
 <span class="booking-status booking-{{ i.booking_status }}">{{ i.get_booking_status_display }}</span>
 </span>
 <span class="aa-row-arrow" aria-hidden="true">→</span>

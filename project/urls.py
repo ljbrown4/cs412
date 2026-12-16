@@ -88,7 +88,7 @@ urlpatterns = [
     path('packing/<int:pk>/delete_item', DeletePackingView.as_view(), name='delete_item'),
 
     #authentication
-    path('login/', auth_views.LoginView.as_view(template_name="project/login.html"), name="project_login"),
+    path('login/', ArchiveLoginView.as_view(), name="project_login"),
     path('logout/', auth_views.LogoutView.as_view(next_page='project_login'), name='logout'),
     path('logout/confirm/', views.LogoutConfirmView.as_view(), name='logout_confirm'),
 

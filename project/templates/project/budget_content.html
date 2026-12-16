@@ -1,3 +1,4 @@
+{% load map_settings %}
 <section class="budget-workspace">
 <header class="aa-heading">
 <div>
@@ -7,19 +8,19 @@
 <div class="budget-metrics budget-four">
 <div>
 <span>Budget</span>
-<strong>${{ adventure.budget|floatformat:2 }}</strong>
+<strong>${{ adventure.budget|money }}</strong>
 </div>
 <div>
 <span>Total planned cost</span>
-<strong>${{ budget.totals.total|floatformat:2 }}</strong>
+<strong>${{ budget.totals.total|money }}</strong>
 </div>
 <div>
 <span>Paid</span>
-<strong>${{ budget.totals.paid|floatformat:2 }}</strong>
+<strong>${{ budget.totals.paid|money }}</strong>
 </div>
 <div>
 <span>Remaining</span>
-<strong>${{ budget.totals.remaining|floatformat:2 }}</strong>
+<strong>${{ budget.totals.remaining|money }}</strong>
 </div>
 </div>
 <div class="budget-visuals">
@@ -33,14 +34,14 @@
 </div>{{ budget.categories|json_script:'budget-chart-data' }}<div data-bars-panel>{% for row in budget.categories %}{% if row.total %}<div class="category-bar-row">
 <span>{{ row.label }}</span>
 <div class="category-bar-track">
-<span style="width: {{ row.percent }}%">
+<span data-bar-width="{{ row.percent }}">
 </span>
 </div>
-<strong>${{ row.total|floatformat:2 }}</strong>
+<strong>${{ row.total|money }}</strong>
 </div>{% endif %}{% endfor %}</div>
 <div data-donut-panel hidden>
 <div class="budget-donut" role="img" aria-label="Costs by category">
-<span>${{ budget.totals.total|floatformat:2 }}<small>planned</small>
+<span>${{ budget.totals.total|money }}<small>planned</small>
 </span>
 </div>
 <ul class="budget-chart-legend" data-chart-legend>
@@ -51,21 +52,21 @@
 <h3>Booking summary</h3>
 <p>
 <span>Committed costs</span>
-<strong>${{ budget.totals.committed|floatformat:2 }}</strong>
+<strong>${{ budget.totals.committed|money }}</strong>
 </p>
 <p>
 <span>Reserved, still to pay</span>
-<strong>${{ budget.reserved_due|floatformat:2 }}</strong>
+<strong>${{ budget.reserved_due|money }}</strong>
 </p>
 <p class="aa-muted">Total planned cost includes ideas, bookings and extras. Remaining = budget minus that total.</p>
 </section>
 </div>
-{% include 'project/trip_alerts.html' %}<section class="reserved-budget">
-<h3>Reserved, pay later</h3>{% for row in budget.reserved %}<div class="budget-cost-row aa-heading">
+{% include 'project/trip_alerts.html' %}<details class="reserved-budget">
+<summary>Reserved, pay later</summary>{% for row in budget.reserved %}<div class="budget-cost-row aa-heading">
 <a href="{{ row.url }}">{{ row.title }}</a>
-<span>${{ row.cost|floatformat:2 }} total · ${{ row.paid|floatformat:2 }} paid · <strong>${{ row.due|floatformat:2 }} left</strong>
+<span>${{ row.cost|money }} total · ${{ row.paid|money }} paid · <strong>${{ row.due|money }} left</strong>
 </span>
-</div>{% empty %}<p class="aa-muted">No pay-later bookings.</p>{% endfor %}</section>
+</div>{% empty %}<p class="aa-muted">No pay-later bookings.</p>{% endfor %}</details>
 <details class="budget-category-limits" {% if target_form.errors %}open{% endif %}>
 <summary>Category limits</summary>
 <div class="budget-table-wrap">
@@ -80,40 +81,47 @@
 <tbody>{% for row in budget.categories %}<tr>
 <th>{{ row.label }}</th>
 <td>{% if can_edit %}<label class="plan-sr-only" for="limit-{{ row.key }}">{{ row.label }} limit</label>
-<input form="target-{{ row.key }}" id="limit-{{ row.key }}" type="number" name="amount" step="0.01" min="0" value="{{ row.target|default_if_none:'' }}" required>{% else %}{{ row.target|default_if_none:'—' }}{% endif %}</td>
-<td>${{ row.total|floatformat:2 }}</td>
-<td>{% if row.remaining != None %}${{ row.remaining|floatformat:2 }}{% else %}—{% endif %}</td>{% if can_edit %}<td>
+<input form="target-{{ row.key }}" id="limit-{{ row.key }}" type="number" name="amount" step="0.01" min="0" value="{{ row.target|money_input }}" required>{% else %}{{ row.target|money }}{% endif %}</td>
+<td>${{ row.total|money }}</td>
+<td>{% if row.remaining != None %}${{ row.remaining|money }}{% else %}—{% endif %}</td>{% if can_edit %}<td>
 <form id="target-{{ row.key }}" method="post" action="{{ budget_action }}">{% csrf_token %}<input type="hidden" name="action" value="target">
 <input type="hidden" name="category" value="{{ row.key }}">
 <button class="aa-button aa-small" type="submit">Save</button>
 </form>
 </td>{% endif %}</tr>{% endfor %}</tbody>
 </table>
-</div>{{ target_form.errors }}</details>
-<p class="budget-unallocated">${{ budget.unallocated|floatformat:2 }} available to allocate</p>
+</div>{{ target_form.errors }}
+<br>
+{% if can_edit %}
+<div class="budget-bulk-actions">
+    <button class="aa-button aa-primary" type="button" data-save-limits>Save all limits</button>
+</div>
+{% endif %}
+</details>
+<p class="budget-unallocated">${{ budget.unallocated|money }} available to allocate</p>
 <div class="aa-heading">
-<h3>All costs</h3>{% if can_edit %}<a class="aa-button" href="#extra-expense" data-local-form="extra-expense">+ Add extra expense</a>{% endif %}</div>
+<h3>All costs</h3>{% if can_edit %}<div class="budget-bulk-actions"><button class="aa-button" type="button" data-budget-add-row>+ Add expense row</button><button class="aa-button aa-primary" type="button" data-budget-save-all>Save all changes</button></div>{% endif %}</div>
 {% if payment_errors %}<div class="budget-errors" role="alert">{{ payment_errors }}</div>{% endif %}
 <div class="budget-table-wrap">
 <table class="budget-edit-table">
 <thead>
 <tr>
 <th>Item</th>
-<th>Booking</th>
+<th>Booking / category</th>
 <th>Price</th>
 <th>Paid</th>
 <th>Left</th>{% if can_edit %}<th>Action</th>{% endif %}</tr>
 </thead>
-<tbody>{% for row in budget.rows %}<tr>
+<tbody data-budget-rows>{% for row in budget.rows %}<tr data-budget-row="budget-{{ row.kind }}-{{ row.id }}">
 <td>{% if row.kind != 'extra' %}<a href="{{ row.url }}">{{ row.title }}</a>{% else %}{{ row.title }}{% endif %}</td>
 <td>
 <span class="booking-status booking-{{ row.status }}">{{ row.status_label }}</span>
 </td>
 <td>{% if can_edit %}<label class="plan-sr-only" for="cost-{{ row.kind }}-{{ row.id }}">Price for {{ row.title }}</label>
-<input id="cost-{{ row.kind }}-{{ row.id }}" form="budget-{{ row.kind }}-{{ row.id }}" type="number" step="0.01" min="0" name="{% if row.kind == 'extra' %}planned_cost{% else %}price{% endif %}" value="{{ row.cost }}" required data-row-price>{% else %}${{ row.cost|floatformat:2 }}{% endif %}</td>
+<input id="cost-{{ row.kind }}-{{ row.id }}" form="budget-{{ row.kind }}-{{ row.id }}" type="number" step="0.01" min="0" name="{% if row.kind == 'extra' %}planned_cost{% else %}price{% endif %}" value="{{ row.cost|money_input }}" required data-row-price>{% else %}${{ row.cost|money }}{% endif %}</td>
 <td>{% if can_edit and row.status != 'confirmed' %}<label class="plan-sr-only" for="paid-{{ row.kind }}-{{ row.id }}">Paid for {{ row.title }}</label>
-<input id="paid-{{ row.kind }}-{{ row.id }}" form="budget-{{ row.kind }}-{{ row.id }}" type="number" step="0.01" min="0" name="amount_paid" value="{{ row.paid }}" required>{% else %}<span {% if row.status == 'confirmed' %}data-auto-paid{% endif %}>${{ row.paid|floatformat:2 }}</span>{% if can_edit %}<input form="budget-{{ row.kind }}-{{ row.id }}" type="hidden" name="amount_paid" value="{{ row.paid }}">{% endif %}{% endif %}</td>
-<td>${{ row.due|floatformat:2 }}</td>{% if can_edit %}<td class="budget-row-actions">
+<input id="paid-{{ row.kind }}-{{ row.id }}" form="budget-{{ row.kind }}-{{ row.id }}" type="number" step="0.01" min="0" name="amount_paid" value="{{ row.paid|money_input }}" required>{% else %}<span {% if row.status == 'confirmed' %}data-auto-paid{% endif %}>${{ row.paid|money }}</span>{% if can_edit %}<input form="budget-{{ row.kind }}-{{ row.id }}" type="hidden" name="amount_paid" value="{{ row.paid|money_input }}">{% endif %}{% endif %}</td>
+<td>${{ row.due|money }}</td>{% if can_edit %}<td class="budget-row-actions">
 <form id="budget-{{ row.kind }}-{{ row.id }}" action="{{ budget_action }}" method="post">{% csrf_token %}<input type="hidden" name="action" value="{% if row.kind == 'extra' %}edit_extra{% else %}payment{% endif %}">
 <input type="hidden" name="kind" value="{{ row.kind }}">
 <input type="hidden" name="item_id" value="{{ row.id }}">{% if row.kind == 'extra' %}<input type="hidden" name="title" value="{{ row.title }}">
@@ -126,10 +134,13 @@
 </tr>{% endfor %}</tbody>
 </table>
 </div>
-{% if can_edit %}<details id="extra-expense" class="budget-editor" {% if expense_form.errors %}open{% endif %}>
-<summary>Add extra expense</summary>
-<p class="aa-muted">For costs without an itinerary item, such as meals. This creates a budget expense only.</p>
-<form method="post" action="{{ budget_action }}" class="budget-extra-form">{% csrf_token %}<input type="hidden" name="action" value="{% if editing_expense %}edit_extra{% else %}extra{% endif %}">{% if editing_expense %}<input type="hidden" name="item_id" value="{{ editing_expense }}">{% endif %}{{ expense_form.as_p }}<button class="aa-button aa-primary" type="submit">Save expense</button>
-</form>
-</details>{% endif %}
+{% if can_edit %}
+<p class="aa-muted">Adding extra expenses does not create itinerary items</p>
+<div class="budget-save-status" data-budget-save-status role="status"></div>
+<form id="budget-save-all" method="post" action="{{ budget_action }}" data-ignore-unsaved>{% csrf_token %}<input type="hidden" name="action" value="bulk"></form>
+<template id="budget-draft-row"><tr class="budget-new-row" data-budget-row="budget-draft-__row__">
+<td><div class="budget-draft-name"><label class="plan-sr-only" for="draft-title-__row__">Expense name</label><input id="draft-title-__row__" form="budget-draft-__row__" name="title" placeholder="Expense name" required maxlength="150"><input form="budget-draft-__row__" name="notes" placeholder="Notes (optional)" aria-label="Expense notes" class="budget-draft-notes"></div></td>
+<td><label class="plan-sr-only" for="draft-category-__row__">Category</label><select id="draft-category-__row__" form="budget-draft-__row__" name="category">{% for category in budget.categories %}<option value="{{ category.key }}">{{ category.label }}</option>{% endfor %}</select></td><td><input form="budget-draft-__row__" type="number" name="planned_cost" step="0.01" min="0" value="0.00" aria-label="Expense price" required></td><td><input form="budget-draft-__row__" type="number" name="amount_paid" step="0.01" min="0" value="0.00" aria-label="Amount paid" required></td><td>—</td>
+<td><form id="budget-draft-__row__" data-budget-draft method="post"><input type="hidden" name="kind" value="new_extra"></form><button class="budget-delete-button" type="button" data-budget-remove-row>Remove row</button></td></tr></template>
+{% endif %}
 </section>

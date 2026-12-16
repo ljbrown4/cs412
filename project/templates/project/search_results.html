@@ -1,4 +1,5 @@
 {% extends 'project/base.html' %}
+{% load map_settings %}
 
 {% block content %}
 <main class="archive-search-page">
@@ -70,7 +71,7 @@
                 <div class="archive-result-copy">
                     <h3>{{ a.title }}</h3>
                     <p>{{ a.start_date }} — {{ a.end_date }}</p>
-                    <p>Budget: ${{ a.budget|floatformat:2 }}</p>
+                    <p>Budget: ${{ a.budget|money }}</p>
 
                     {% if a.profile_id != profile.pk %}
                         <p>

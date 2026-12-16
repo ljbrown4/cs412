@@ -41,7 +41,7 @@ def itinerary_map(items):
             activity_number = activity_counts[day]
         if not query and (item.latitude is None or item.longitude is None):
             missing += 1
-        points.append({'number': number, 'activity_number': activity_number, 'lat': item.latitude, 'lng': item.longitude, 'query': query, 'title': item.location + (' → ' + item.final_location if isinstance(item, Transportation) else ''), 'kind': item._meta.model_name, 'travel_type': getattr(item, 'travel_type', ''), 'url': item.get_absolute_url(), 'start': item.start_datetime.date().isoformat(), 'end': item.end_datetime.date().isoformat(), 'datetime': item.start_datetime.isoformat(), 'price': str(money(item.actual_cost if item.actual_cost is not None else item.price)), 'booking': item.get_booking_status_display()})
+        points.append({'number': number, 'route_query': (item.departure_address or item.location) if isinstance(item, Transportation) else ', '.join(filter(None, [item.address or item.location, item.destination.city, item.destination.get_country_display()])), 'arrival_query': (item.arrival_address or item.final_location) if isinstance(item, Transportation) else '', 'status': item.booking_status, 'activity_number': activity_number, 'lat': item.latitude, 'lng': item.longitude, 'query': query, 'title': item.location + (' → ' + item.final_location if isinstance(item, Transportation) else ''), 'kind': item._meta.model_name, 'travel_type': getattr(item, 'travel_type', ''), 'url': item.get_absolute_url(), 'start': item.start_datetime.date().isoformat(), 'end': item.end_datetime.date().isoformat(), 'datetime': item.start_datetime.isoformat(), 'price': str(money(item.actual_cost if item.actual_cost is not None else item.price)), 'booking': item.get_booking_status_display()})
     return {'points': points, 'missing': missing}
 
 
@@ -91,11 +91,11 @@ def budget_data(adventure):
     rows = []
     categories = {key: {'key': key, 'label': label, 'total': Decimal(0), 'committed': Decimal(0), 'paid': Decimal(0)} for key, label in BUDGET_CATEGORIES}
     for model, kind in [(Transportation, 'transportation'), (Lodging, 'lodging'), (Activity, 'activity')]:
-        for item in model.objects.filter(destination__adventure=adventure).order_by('start_datetime'):
+        for item in model.objects.filter(destination__adventure=adventure).exclude(booking_status='not_needed').order_by('start_datetime'):
             cost = money(item.actual_cost if item.actual_cost is not None else item.price)
             total = money(item.actual_cost) if item.booking_status == 'cancelled' else cost
             paid = cost if item.booking_status == 'confirmed' else money(item.amount_paid)
-            rows.append({'id': item.pk, 'kind': kind, 'title': item.location, 'url': item.get_absolute_url(), 'category': kind, 'cost': cost, 'total': total, 'paid': paid, 'status': item.booking_status, 'status_label': item.get_booking_status_display(), 'committed': total if item.booking_status in ['confirmed', 'reserved', 'not_needed'] else Decimal(0)})
+            rows.append({'id': item.pk, 'kind': kind, 'title': item.location, 'url': item.get_absolute_url(), 'category': kind, 'cost': cost, 'total': total, 'paid': paid, 'status': item.booking_status, 'status_label': item.get_booking_status_display(), 'committed': total if item.booking_status in ['confirmed', 'reserved'] else Decimal(0)})
     for item in adventure.extra_expenses.all().order_by('pk'):
         cost = item.actual_cost if item.actual_cost is not None else item.planned_cost
         rows.append({'id': item.pk, 'kind': 'extra', 'title': item.title, 'category': item.category, 'cost': cost, 'total': cost, 'paid': item.amount_paid, 'status': 'extra', 'status_label': 'Extra expense', 'committed': cost, 'notes': item.notes})

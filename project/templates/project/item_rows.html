@@ -1,3 +1,4 @@
+{% load map_settings %}
 <div class="aa-item-list">
     {% for item in items %}
         <article class="aa-item-row">
@@ -38,7 +39,7 @@
 
             {% if kind != 'journal' %}
                 <span class="event-cost">
-<strong>${{ item.price|floatformat:2 }}</strong>
+<strong>${{ item.price|money }}</strong>
 <span class="booking-status booking-{{ item.booking_status }}">{{ item.get_booking_status_display }}</span>
 </span>
             {% endif %}

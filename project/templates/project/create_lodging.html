@@ -10,6 +10,7 @@
 {% for hidden in form.hidden_fields %}{{ hidden }}{{ hidden.errors }}{% endfor %}
 <section class="item-form-section">
 <h2>Your stay</h2>
+<div class="af-field"><label for="{{ form.accommodation_type.id_for_label }}">Accommodation type</label>{{ form.accommodation_type }}{{ form.accommodation_type.errors }}</div>
 <div class="item-form-two">
 <div class="af-field" >
 <label {% if form.location.field.required %}class="required-label"{% endif %} for="{{ form.location.id_for_label }}" data-transport-label="location">{{ form.location.label }}</label>{{ form.location }}{{ form.location.errors }}</div>
@@ -34,17 +35,17 @@
 <label {% if form.contact_email.field.required %}class="required-label"{% endif %} for="{{ form.contact_email.id_for_label }}" >{{ form.contact_email.label }}</label>{{ form.contact_email }}{{ form.contact_email.errors }}</div>
 </div>
 </section>
-<section class="item-form-section late-checkin-layout">
+<section class="item-form-section late-checkout-layout">
 <div>
-<h2>Late check-in</h2>
-<div class="af-check">{{ form.late_checkin }}<label {% if form.late_checkin.field.required %}class="required-label"{% endif %} for="{{ form.late_checkin.id_for_label }}">I need late check-in</label>{{ form.late_checkin.errors }}</div>
+<h2>Late check-out</h2>
+<div class="af-check">{{ form.late_checkout }}<label {% if form.late_checkout.field.required %}class="required-label"{% endif %} for="{{ form.late_checkout.id_for_label }}">I need late check-out</label>{{ form.late_checkout.errors }}</div>
 <p class="af-help">Add the agreed time and instructions from the property.</p>
 </div>
-<div data-late-checkin>
+<div data-late-checkout>
 <div class="af-field" >
-<label {% if form.late_checkin_time.field.required %}class="required-label"{% endif %} for="{{ form.late_checkin_time.id_for_label }}" >{{ form.late_checkin_time.label }}</label>{{ form.late_checkin_time }}{{ form.late_checkin_time.errors }}</div>
+<label {% if form.late_checkout_time.field.required %}class="required-label"{% endif %} for="{{ form.late_checkout_time.id_for_label }}" >{{ form.late_checkout_time.label }}</label>{{ form.late_checkout_time }}{{ form.late_checkout_time.errors }}</div>
 <div class="af-field" >
-<label {% if form.late_checkin_instructions.field.required %}class="required-label"{% endif %} for="{{ form.late_checkin_instructions.id_for_label }}" >{{ form.late_checkin_instructions.label }}</label>{{ form.late_checkin_instructions }}{{ form.late_checkin_instructions.errors }}</div>
+<label {% if form.late_checkout_instructions.field.required %}class="required-label"{% endif %} for="{{ form.late_checkout_instructions.id_for_label }}" >{{ form.late_checkout_instructions.label }}</label>{{ form.late_checkout_instructions }}{{ form.late_checkout_instructions.errors }}</div>
 </div>
 </section>
 <section class="item-form-section">

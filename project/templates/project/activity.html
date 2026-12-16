@@ -1,4 +1,5 @@
 {% extends 'project/base.html' %}
+{% load map_settings %}
 {% block content %}
 <main class="aa-page item-detail-page">
 <nav class="item-breadcrumb" aria-label="Trip">
@@ -27,16 +28,13 @@
 <dt>Ends</dt>
 <dd>{{ activity.end_datetime|date:"M j, Y" }} · {{ activity.end_datetime|time:"g:i a" }}</dd>
 </div>
-</dl>{% if activity.address %}<div class="address-directions">
-<p class="item-address">{{ activity.address }}</p>
-<a class="item-text-link" href="https://www.google.com/maps/search/?api=1&amp;query={{ activity.address|urlencode }}" target="_blank" rel="noopener noreferrer">{% include 'project/directions_icon.html' %} Directions</a>
-</div>{% endif %}</section>
+</dl>{% include 'project/detail_address.html' with address=activity.address %}</section>
 <section class="item-section">
 <h2>Activity details</h2>
 <dl class="item-facts">
 <div>
 <dt>Price</dt>
-<dd class="booking-price-line">${{ activity.price|floatformat:2 }} <span class="booking-status booking-{{ activity.booking_status }}">{{ activity.get_booking_status_display }}</span>
+<dd class="booking-price-line">${{ activity.price|money }} <span class="booking-status booking-{{ activity.booking_status }}">{{ activity.get_booking_status_display }}</span>
 </dd>
 </div>
 <div>
@@ -47,9 +45,9 @@
 </div>
 </dl>
 </section>
-</div>{% if activity.website %}<div class="item-booking-link">
-<a class="aa-button" href="{{ activity.website }}" target="_blank" rel="noopener noreferrer">Open website / booking ↗</a>
-</div>{% endif %}{% include 'project/booking_deadlines.html' with item=activity %}<section class="item-notes">
+</div><div class="item-booking-link">{% if activity.website %}
+<a class="aa-button" href="{{ activity.website }}" target="_blank" rel="noopener noreferrer">Open website / booking ↗</a>{% else %}<span class="aa-button is-disabled" aria-disabled="true">Open website / booking</span>{% endif %}
+</div>{% include 'project/booking_deadlines.html' with item=activity %}<section class="item-notes{% if not activity.notes %} detail-missing{% endif %}">
 <h2>Notes</h2>
 <div>{{ activity.notes|default:"No notes added."|linebreaksbr }}</div>
 </section>

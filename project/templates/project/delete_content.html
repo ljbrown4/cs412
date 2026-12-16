@@ -1,3 +1,4 @@
+{% load map_settings %}
 <h2 id="aa-delete-title">
     {% include 'project/icon.html' with mode='delete' %}
     Delete {{ delete_label }}?
@@ -58,7 +59,7 @@
             {% if delete_kind == 'transportation' %} → {{ delete_object.final_location }}{% endif %}
         </h3>
         <p>{{ delete_object.start_datetime }} — {{ delete_object.end_datetime }}</p>
-        <p>${{ delete_object.price|floatformat:2 }}</p>
+        <p>${{ delete_object.price|money }}</p>
     {% endif %}
 </div>
 
@@ -73,7 +74,7 @@
         <li>{{ activities|length }} activities</li>
         <li>{{ transportations|length }} transportations</li>
         <li>{{ entries|length }} journal entries</li>
-        <li>{{ lodgings|length }} lodgings</li>
+        <li>{{ lodgings|length }} accommodations</li>
     </ul>
 {% endif %}
 

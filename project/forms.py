@@ -7,7 +7,7 @@ from django import forms
 from .models import *
 from django.core.exceptions import ValidationError #looked up online how to raise errors for incorrect date input
 
-from django.contrib.auth.forms import UserCreationForm, PasswordResetForm
+from django.contrib.auth.forms import AuthenticationForm, UserCreationForm, PasswordResetForm
 from django.utils import timezone
 from datetime import timedelta
 
@@ -344,7 +344,7 @@ class CreateLodgingForm(MapMoneyValidationMixin, forms.ModelForm):
     class Meta:
         '''assoc this form with lodging model from the database'''
         model = Lodging
-        fields = ['location', 'price', 'notes', 'start_datetime', 'end_datetime', 'website', 'booking_status', 'payment_due', 'cancel_by', 'address', 'late_checkin', 'late_checkin_time', 'late_checkin_instructions', 'room_type', 'contact_phone', 'contact_email', 'amenities', 'other_amenities', 'latitude', 'longitude' , 'amount_paid']
+        fields = ['location', 'price', 'notes', 'start_datetime', 'end_datetime', 'website', 'booking_status', 'payment_due', 'cancel_by', 'address', 'accommodation_type', 'late_checkout', 'late_checkout_time', 'late_checkout_instructions', 'room_type', 'contact_phone', 'contact_email', 'amenities', 'other_amenities', 'latitude', 'longitude' , 'amount_paid']
         labels = {
             'start_datetime': 'Check-in',
             'end_datetime': 'Check-out',
@@ -355,8 +355,8 @@ class CreateLodgingForm(MapMoneyValidationMixin, forms.ModelForm):
             'location': forms.TextInput(attrs={'placeholder': 'e.g. Canal House Hotel'}),
             'address': forms.TextInput(attrs={'placeholder': 'Street address, city'}),
             'other_amenities': forms.TextInput(attrs={'placeholder': 'e.g. Rooftop terrace, bike rental'}),
-            'late_checkin_time': forms.TimeInput(format='%H:%M', attrs={'type': 'time'}),
-            'late_checkin_instructions': forms.Textarea(attrs={'rows': 2}),
+            'late_checkout_time': forms.TimeInput(format='%H:%M', attrs={'type': 'time'}),
+            'late_checkout_instructions': forms.Textarea(attrs={'rows': 2}),
             'start_datetime': forms.DateTimeInput(attrs={'type': 'datetime-local'}),
             'end_datetime': forms.DateTimeInput(attrs={'type': 'datetime-local'}),
         }
@@ -370,9 +370,9 @@ class CreateLodgingForm(MapMoneyValidationMixin, forms.ModelForm):
             if start and end and end < start:
                 raise ValidationError("End date and time cannot be before start date and time.")
 
-            if not cleaned_data.get('late_checkin'):
-                cleaned_data['late_checkin_time'] = None
-                cleaned_data['late_checkin_instructions'] = ''
+            if not cleaned_data.get('late_checkout'):
+                cleaned_data['late_checkout_time'] = None
+                cleaned_data['late_checkout_instructions'] = ''
 
             return cleaned_data
 
@@ -384,7 +384,7 @@ class UpdateLodgingForm(MapMoneyValidationMixin, forms.ModelForm):
     class Meta:
         '''assoc thsi form with lodging model from the database'''
         model = Lodging
-        fields = ['location', 'price', 'notes', 'start_datetime', 'end_datetime', 'website', 'booking_status', 'payment_due', 'cancel_by', 'address', 'late_checkin', 'late_checkin_time', 'late_checkin_instructions', 'room_type', 'contact_phone', 'contact_email', 'amenities', 'other_amenities', 'latitude', 'longitude' , 'amount_paid']
+        fields = ['location', 'price', 'notes', 'start_datetime', 'end_datetime', 'website', 'booking_status', 'payment_due', 'cancel_by', 'address', 'accommodation_type', 'late_checkout', 'late_checkout_time', 'late_checkout_instructions', 'room_type', 'contact_phone', 'contact_email', 'amenities', 'other_amenities', 'latitude', 'longitude' , 'amount_paid']
         labels = {
             'start_datetime': 'Check-in',
             'end_datetime': 'Check-out',
@@ -395,8 +395,8 @@ class UpdateLodgingForm(MapMoneyValidationMixin, forms.ModelForm):
             'location': forms.TextInput(attrs={'placeholder': 'e.g. Canal House Hotel'}),
             'address': forms.TextInput(attrs={'placeholder': 'Street address, city'}),
             'other_amenities': forms.TextInput(attrs={'placeholder': 'e.g. Rooftop terrace, bike rental'}),
-            'late_checkin_time': forms.TimeInput(format='%H:%M', attrs={'type': 'time'}),
-            'late_checkin_instructions': forms.Textarea(attrs={'rows': 2}),
+            'late_checkout_time': forms.TimeInput(format='%H:%M', attrs={'type': 'time'}),
+            'late_checkout_instructions': forms.Textarea(attrs={'rows': 2}),
             'start_datetime': forms.DateTimeInput(attrs={'type': 'datetime-local'}),
             'end_datetime': forms.DateTimeInput(attrs={'type': 'datetime-local'}),
         }
@@ -410,9 +410,9 @@ class UpdateLodgingForm(MapMoneyValidationMixin, forms.ModelForm):
             if start and end and end < start:
                 raise ValidationError("End date and time cannot be before start date and time.")
 
-            if not cleaned_data.get('late_checkin'):
-                cleaned_data['late_checkin_time'] = None
-                cleaned_data['late_checkin_instructions'] = ''
+            if not cleaned_data.get('late_checkout'):
+                cleaned_data['late_checkout_time'] = None
+                cleaned_data['late_checkout_instructions'] = ''
 
             return cleaned_data
 
@@ -628,3 +628,8 @@ class TravelPreferencesForm(forms.ModelForm):
         if enabled and (not profile.recovery_email or profile.user.email.casefold() != profile.recovery_email.casefold()):
             raise ValidationError('Verify a recovery email before enabling reminders.')
         return enabled
+
+
+class ArchiveLoginForm(AuthenticationForm):
+    '''allow users to choose a persistent login'''
+    remember_me = forms.BooleanField(required=False, label='Keep me signed in for 30 days')
