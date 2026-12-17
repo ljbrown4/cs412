@@ -7,7 +7,7 @@
 <p class="aa-muted">{{ transportation.start_datetime|date:'l, M j, Y' }}</p>
 </div>
 <div class="aa-actions">
-<button class="aa-button aa-primary" type="button" data-flight-refresh>Refresh status</button>{% if transportation.service_number %}<a class="aa-button" href="https://www.google.com/search?q={{ transportation.service_number|urlencode }}+flight+status" target="_blank" rel="noopener noreferrer">Track flight ↗</a>{% endif %}</div>
+<button class="aa-button aa-primary" type="button" data-flight-refresh>Refresh status</button>{% if transportation.service_number %}<a class="aa-button" href="https://www.google.com/search?q={{ transportation.service_number|urlencode }}+flight+status" target="_blank" rel="noopener noreferrer">Track flight {% include 'project/arrow_icon.html' with direction='external' %}</a>{% endif %}</div>
 </div>
 <p class="flight-update-message" data-flight-message role="status">Saved itinerary below. Refresh to check the flight provider; updates won’t change your saved booking.</p>
 <div data-flight-result>
@@ -22,7 +22,7 @@
 <p>{{ transportation.location }}</p>
 <strong class="flight-main-time">{{ transportation.start_datetime|time:'g:i a' }}</strong>
 <p class="aa-muted">{{ transportation.start_datetime|date:'M j, Y T' }}</p>{% if transportation.departure_terminal %}<span class="flight-info-chip">Terminal {{ transportation.departure_terminal }}</span>{% endif %}</section>
-<span class="flight-route-connector" aria-hidden="true">{% include 'project/icon.html' with mode='flight' %} →</span>
+<span class="flight-route-connector" aria-hidden="true">{% include 'project/icon.html' with mode='flight' %} {% include 'project/arrow_icon.html' with direction='right' %}</span>
 <section>
 <h3>Arrival</h3>
 <strong class="flight-airport-code">{{ transportation.arrival_airport|default:'—' }}</strong>

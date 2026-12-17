@@ -56,7 +56,7 @@
     {% else %}
         <h3>
             {{ delete_object.location }}
-            {% if delete_kind == 'transportation' %} → {{ delete_object.final_location }}{% endif %}
+            {% if delete_kind == 'transportation' %} {% include 'project/arrow_icon.html' with direction='right' %} {{ delete_object.final_location }}{% endif %}
         </h3>
         <p>{{ delete_object.start_datetime }} — {{ delete_object.end_datetime }}</p>
         <p>${{ delete_object.price|money }}</p>

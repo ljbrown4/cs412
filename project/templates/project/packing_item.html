@@ -1,7 +1,7 @@
 {% extends 'project/base.html' %}
 {% block content %}
 <main class="aa-page packing-detail-compact">
-<a class="af-back" href="{% url 'adventure' item.adventure.pk %}?tab=packing">← Packing list · {{ item.adventure.title }}</a>
+<a class="af-back" href="{% url 'adventure' item.adventure.pk %}?tab=packing">{% include 'project/arrow_icon.html' with direction='left' %} Packing list · {{ item.adventure.title }}</a>
 <section class="item-detail-panel">
 <header class="packing-heading">
 <div>

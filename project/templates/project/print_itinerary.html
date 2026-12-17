@@ -5,7 +5,7 @@
 <main class="itinerary-print-page trip-print-page">
     <header class="itinerary-print-heading">
         <div>
-            <a class="itinerary-print-back" href="{% url 'adventure' adventure.pk %}">← Back to adventure</a>
+            <a class="itinerary-print-back" href="{% url 'adventure' adventure.pk %}">{% include 'project/arrow_icon.html' with direction='left' %} Back to adventure</a>
             <p class="itinerary-print-label">Your trip, in one place</p>
             <h1>{{ adventure.title }}</h1>
             <p>{{ adventure.start_date }} — {{ adventure.end_date }}</p>
@@ -61,7 +61,7 @@
 
                         <h3>
                             {{ item.location }}
-                            {% if item.final_location %} → {{ item.final_location }}{% endif %}
+                            {% if item.final_location %} {% include 'project/arrow_icon.html' with direction='right' %} {{ item.final_location }}{% endif %}
                         </h3>
 
                         <dl class="itinerary-print-facts">

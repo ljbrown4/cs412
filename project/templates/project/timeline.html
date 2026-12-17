@@ -10,23 +10,23 @@
 <h3>{{ day.date|date:'l, F j, Y' }}</h3>
         {% for event in day.events %}{% with i=event.item %}
             {% if event.item_type == 'Transportation' %}{% url 'transportation' i.pk as event_url %}{% elif event.item_type == 'Activity' %}{% url 'activity' i.pk as event_url %}{% else %}{% url 'lodging' i.pk as event_url %}{% endif %}
-            {% include 'project/route_link.html' %}
             <article class="aa-event horizontal-event">
                 <span class="aa-type">{% if event.item_type == 'Transportation' %}{% include 'project/icon.html' with mode=i.travel_type %}{{ i.get_travel_type_display }}{% elif event.item_type == 'Activity' %}{% include 'project/icon.html' with mode='activity' %}Activity{% else %}{% include 'project/icon.html' with mode='lodging' %}Accom.{% endif %}</span>
                 <div class="horizontal-event-copy">
 <h4>
-<a class="event-primary-link" href="{{ event_url }}">{{ i.location }}{% if event.item_type == 'Transportation' %} → {{ i.final_location }}{% endif %}</a>
+<a class="event-primary-link" href="{{ event_url }}">{{ i.location }}{% if event.item_type == 'Transportation' %} {% include 'project/arrow_icon.html' with direction='right' %} {{ i.final_location }}{% endif %}</a>
 </h4>
                 <div class="event-schedule">
 <span>{{ i.start_datetime|date:'M j' }} · {{ i.start_datetime|time:'g:i a' }} — {% if i.end_datetime.date != i.start_datetime.date %}{{ i.end_datetime|date:'M j' }} · {% endif %}{{ i.end_datetime|time:'g:i a' }}</span>
 </div>
+{% include 'project/route_link.html' %}
 </div>
                 <div class="event-cost">
 <strong>${{ i.price|money }}</strong>
 <span class="booking-status booking-{{ i.booking_status }}">{{ i.get_booking_status_display }}</span>
 </div>
-    {% if event.item_type == 'Transportation' %}<a class="event-directions" href="https://www.google.com/maps/search/?api=1&amp;query={{ i.departure_address|default:i.location|urlencode }}" target="_blank" rel="noopener noreferrer">{% include 'project/directions_icon.html' %} Directions</a>{% else %}<a class="event-directions" href="https://www.google.com/maps/search/?api=1&amp;query={{ i.address|default:i.location|urlencode }}" target="_blank" rel="noopener noreferrer">{% include 'project/directions_icon.html' %} Directions</a>{% endif %}
-<span aria-hidden="true">→</span>
+                {% if event.item_type == 'Transportation' %}<a class="event-directions" href="https://www.google.com/maps/search/?api=1&amp;query={{ i.departure_address|default:i.location|urlencode }}" target="_blank" rel="noopener noreferrer">{% include 'project/directions_icon.html' %} Directions</a>{% else %}<a class="event-directions" href="https://www.google.com/maps/search/?api=1&amp;query={{ i.address|default:i.location|urlencode }}" target="_blank" rel="noopener noreferrer">{% include 'project/directions_icon.html' %} Directions</a>{% endif %}
+<span aria-hidden="true">{% include 'project/arrow_icon.html' with direction='right' %}</span>
             </article>
         {% endwith %}{% empty %}<p class="aa-muted aa-free-day">No plans for this day.</p>{% endfor %}</section>
     {% empty %}<p class="aa-empty">No itinerary dates available.</p>{% endfor %}</div>

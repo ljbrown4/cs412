@@ -5,7 +5,7 @@
 
 {% block content %}
 <main class="af-page">
-    <a class="af-back" href="{% url 'destination' destination.pk %}">← Back to destination</a>
+    <a class="af-back" href="{% url 'destination' destination.pk %}">{% include 'project/arrow_icon.html' with direction='left' %} Back to destination</a>
     <h1>Create journal entry</h1>
 
     <p class="af-context">

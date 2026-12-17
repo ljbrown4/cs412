@@ -5,7 +5,7 @@
 
 {% block content %}
 <main class="af-page">
-    <a class="af-back" href="{% url 'profile' %}">← Back to profile</a>
+    <a class="af-back" href="{% url 'profile' %}">{% include 'project/arrow_icon.html' with direction='left' %} Back to profile</a>
     <h1>Edit profile</h1>
 
     <form class="af-form" action="{% url 'update_profile' %}" method="post" enctype="multipart/form-data">

@@ -8,17 +8,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Adventure Archive</title>
 
-    <link rel="stylesheet" href="{% static 'project-styles.css' %}?v=expense-map-refine-1">
+    <link rel="stylesheet" href="{% static 'project-styles.css' %}?v=mobile-layout-1">
     <script src="{% static 'project/htmx.min.js' %}" defer>
 </script>
-    <script src="{% static 'project/project.js' %}?v=expense-map-refine-1" defer>
+    <script src="{% static 'project/project.js' %}?v=mobile-layout-1" defer>
 </script>
-    <script src="{% static 'project/forms.js' %}?v=expense-map-refine-1" defer>
+    <script src="{% static 'project/forms.js' %}?v=mobile-layout-1" defer>
 </script>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="anonymous">
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer crossorigin="anonymous">
 </script>
-    <script src="{% static 'project/maps.js' %}?v=expense-map-refine-1" defer>
+    <script src="{% static 'project/maps.js' %}?v=mobile-layout-1" defer>
 </script>
 </head>
 
@@ -33,6 +33,8 @@
                 <span>Adventure Archive</span>
             </a>
 
+            <button class="aa-mobile-menu-toggle" type="button" data-mobile-menu aria-controls="aa-header-menu" aria-expanded="false"><svg viewBox="0 0 24 24" class="aa-icon" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Menu</span></button>
+            <div class="aa-header-menu" id="aa-header-menu">
             {% if request.user.is_authenticated %}
                 <nav class="aa-global-nav" aria-label="Main navigation">
                     <a href="{% url 'destinations' %}">Destinations</a>
@@ -78,8 +80,9 @@
                 {% endif %}
 
                 {% if back_url %}
-                    <a class="aa-back" data-app-back href="{{ back_url }}" aria-label="Go back">←</a>
+                    <a class="aa-back" data-app-back href="{{ back_url }}" aria-label="Go back">{% include 'project/arrow_icon.html' with direction='left' %}</a>
                 {% endif %}
+            </div>
             </div>
         </div>
     </header>
@@ -93,7 +96,7 @@
                     Add a recovery email so you don’t lose access to your account.
                 {% endif %}
             </p>
-            <a href="{% url 'recovery_email' %}">{% if recovery_email_pending %}Finish setup{% else %}Add email{% endif %} →</a>
+            <a href="{% url 'recovery_email' %}">{% if recovery_email_pending %}Finish setup{% else %}Add email{% endif %} {% include 'project/arrow_icon.html' with direction='right' %}</a>
         </aside>
     {% endif %}
 

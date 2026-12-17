@@ -822,11 +822,53 @@ window.confirmAction = (message, title = 'Confirm action', label = 'Continue') =
     });
 })();
 
-document.querySelector('[data-save-limits]')?.addEventListener('click', () => {
-    document.querySelector('[data-budget-save-all]')?.click();
-});
+// Compact site navigation and page actions on phones.
+(() => {
+    const toggle = document.querySelector('[data-mobile-menu]');
+    const menu = document.getElementById('aa-header-menu');
+    const media = matchMedia('(max-width: 900px)');
+    const closeMenu = () => {
+        menu?.classList.remove('is-open');
+        toggle?.setAttribute('aria-expanded', 'false');
+        if (toggle) toggle.querySelector('span').textContent = 'Menu';
+    };
+    toggle?.addEventListener('click', () => {
+        const open = !menu.classList.contains('is-open');
+        menu.classList.toggle('is-open', open);
+        toggle.setAttribute('aria-expanded', String(open));
+        toggle.querySelector('span').textContent = open ? 'Close' : 'Menu';
+    });
+    const actions = [];
+    document.querySelectorAll('.aa-page-heading > .aa-actions, .item-page-heading > .aa-actions, .aa-detail-heading > .aa-actions, .journal-header > .journal-actions, .account-profile-heading > .aa-actions').forEach(group => {
+        const details = document.createElement('details');
+        details.className = 'page-action-menu';
+        const summary = document.createElement('summary');
+        summary.innerHTML = 'Actions <svg class="aa-arrow-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+        group.classList.add('aa-actions');
+        group.replaceWith(details);
+        details.append(summary, group);
+        details.open = !media.matches;
+        actions.push(details);
+    });
+    const reset = () => { closeMenu(); actions.forEach(details => { details.open = !media.matches; }); };
+    media.addEventListener('change', reset);
+    document.addEventListener('click', event => {
+        if (!media.matches) return;
+        if (!event.target.closest('.aa-header')) closeMenu();
+        actions.forEach(details => { if (!details.contains(event.target)) details.open = false; });
+    });
+    document.addEventListener('keydown', event => {
+        if (event.key !== 'Escape' || !media.matches) return;
+        closeMenu();
+        actions.forEach(details => { details.open = false; });
+    });
+})();
 
+// Apply chart widths without mixing Django syntax into inline CSS.
 document.querySelectorAll('[data-bar-width]').forEach(bar => {
     const width = Number(bar.dataset.barWidth);
     bar.style.width = `${Number.isFinite(width) ? Math.max(0, Math.min(100, width)) : 0}%`;
+});
+document.querySelector('[data-save-limits]')?.addEventListener('click', () => {
+    document.querySelector('[data-budget-save-all]')?.click();
 });

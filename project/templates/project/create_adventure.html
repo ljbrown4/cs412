@@ -5,7 +5,7 @@
 
 {% block content %}
 <main class="af-page">
-    <a class="af-back" href="{% url 'home' %}">← Back to adventures</a>
+    <a class="af-back" href="{% url 'home' %}">{% include 'project/arrow_icon.html' with direction='left' %} Back to adventures</a>
     <h1>Create adventure</h1>
 
     <form class="af-form af-trip-form" action="{% url 'create_adventure' %}" method="post" enctype="multipart/form-data">

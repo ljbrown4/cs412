@@ -108,7 +108,7 @@
                         <span class="aa-member-role">{{ j.member_role|title }}</span>
                     {% endif %}
 
-                    <span class="collection-read-link">Read entry →</span>
+                    <span class="collection-read-link">Read entry {% include 'project/arrow_icon.html' with direction='right' %}</span>
                 </div>
             </a>
         {% empty %}

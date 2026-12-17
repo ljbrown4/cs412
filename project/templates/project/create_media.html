@@ -5,7 +5,7 @@
 
 {% block content %}
 <main class="af-page af-small-page">
-    <a class="af-back" href="{% url 'journal' journal.pk %}">← Back to journal</a>
+    <a class="af-back" href="{% url 'journal' journal.pk %}">{% include 'project/arrow_icon.html' with direction='left' %} Back to journal</a>
     <h1>Add media</h1>
 
     <p class="af-context">

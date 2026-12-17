@@ -1,7 +1,7 @@
 {% extends 'project/base.html' %}
 {% block content %}
 <main class="af-page item-form-page">
-<a class="af-back" href="{% url 'destination' destination.pk %}">← Back</a>
+<a class="af-back" href="{% url 'destination' destination.pk %}">{% include 'project/arrow_icon.html' with direction='left' %} Back</a>
 <h1>Create activity</h1>
 <p class="af-context">Destination: <a href="{% url 'destination' destination.pk %}">{{ destination.location }}</a>
 </p>

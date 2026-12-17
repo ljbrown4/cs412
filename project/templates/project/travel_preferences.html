@@ -1,7 +1,7 @@
 {% extends 'project/base.html' %}
 {% block content %}
 <main class="af-page travel-preferences-page">
-<a class="af-back" href="{% url 'profile' %}">← Back to profile</a>
+<a class="af-back" href="{% url 'profile' %}">{% include 'project/arrow_icon.html' with direction='left' %} Back to profile</a>
 <header class="aa-heading">
 <div>
 <h1>Travel preferences</h1>

@@ -16,7 +16,7 @@
                         {% if kind == 'journal' %}
                             {{ item.title }}
                         {% elif kind == 'transportation' %}
-                            {{ item.location }} → {{ item.final_location }}
+                            {{ item.location }} {% include 'project/arrow_icon.html' with direction='right' %} {{ item.final_location }}
                         {% else %}
                             {{ item.location }}
                         {% endif %}

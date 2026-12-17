@@ -52,7 +52,7 @@
         {% endif %}
 
         <a class="af-back" href="{% url 'friends' %}">
-            View friends and requests →
+            View friends and requests {% include 'project/arrow_icon.html' with direction='right' %}
         </a>
     </section>
 </main>

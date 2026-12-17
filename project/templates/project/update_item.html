@@ -5,7 +5,7 @@
 
 {% block content %}
 <main class="af-page af-small-page">
-    <a class="af-back" href="{% url 'packing_item' item.pk %}">← Back to packing item</a>
+    <a class="af-back" href="{% url 'packing_item' item.pk %}">{% include 'project/arrow_icon.html' with direction='left' %} Back to packing item</a>
     <h1>Edit packing item</h1>
 
     <p class="af-context">

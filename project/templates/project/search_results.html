@@ -81,7 +81,7 @@
                     {% endif %}
                 </div>
 
-                <span class="archive-result-arrow" aria-hidden="true">→</span>
+                <span class="archive-result-arrow" aria-hidden="true">{% include 'project/arrow_icon.html' with direction='right' %}</span>
             </a>
         {% empty %}
             <p class="archive-results-empty">No matching adventures.</p>
@@ -116,7 +116,7 @@
                     {% endif %}
                 </div>
 
-                <span class="archive-result-arrow" aria-hidden="true">→</span>
+                <span class="archive-result-arrow" aria-hidden="true">{% include 'project/arrow_icon.html' with direction='right' %}</span>
             </a>
         {% empty %}
             <p class="archive-results-empty">No matching destinations.</p>
@@ -148,7 +148,7 @@
                     {% endif %}
                 </div>
 
-                <span class="archive-result-arrow" aria-hidden="true">→</span>
+                <span class="archive-result-arrow" aria-hidden="true">{% include 'project/arrow_icon.html' with direction='right' %}</span>
             </a>
         {% empty %}
             <p class="archive-results-empty">No matching activities.</p>
@@ -180,7 +180,7 @@
                     {% endif %}
                 </div>
 
-                <span class="archive-result-arrow" aria-hidden="true">→</span>
+                <span class="archive-result-arrow" aria-hidden="true">{% include 'project/arrow_icon.html' with direction='right' %}</span>
             </a>
         {% empty %}
             <p class="archive-results-empty">No matching accommodations.</p>
@@ -198,7 +198,7 @@
             <a class="archive-result" href="{% url 'transportation' t.pk %}">
                 <div class="archive-result-copy">
                     <span class="archive-result-type">{{ t.get_travel_type_display }}</span>
-                    <h3>{{ t.location }} → {{ t.final_location }}</h3>
+                    <h3>{{ t.location }} {% include 'project/arrow_icon.html' with direction='right' %} {{ t.final_location }}</h3>
                     <p>{{ t.destination.location }} · {{ t.start_datetime|date:"M j, Y, g:i a" }}</p>
 
                     {% if t.notes %}
@@ -213,7 +213,7 @@
                     {% endif %}
                 </div>
 
-                <span class="archive-result-arrow" aria-hidden="true">→</span>
+                <span class="archive-result-arrow" aria-hidden="true">{% include 'project/arrow_icon.html' with direction='right' %}</span>
             </a>
         {% empty %}
             <p class="archive-results-empty">No matching transportation.</p>
@@ -245,7 +245,7 @@
                     {% endif %}
                 </div>
 
-                <span class="archive-result-arrow" aria-hidden="true">→</span>
+                <span class="archive-result-arrow" aria-hidden="true">{% include 'project/arrow_icon.html' with direction='right' %}</span>
             </a>
         {% empty %}
             <p class="archive-results-empty">No matching journal entries.</p>

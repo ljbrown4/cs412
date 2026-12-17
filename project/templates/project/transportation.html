@@ -3,7 +3,7 @@
 {% block content %}
 <main class="aa-page item-detail-page">
 <nav class="item-breadcrumb" aria-label="Trip">
-<a href="{% url 'destination' transportation.destination.pk %}">← {{ transportation.destination.location }}</a>
+<a href="{% url 'destination' transportation.destination.pk %}">{% include 'project/arrow_icon.html' with direction='left' %} {{ transportation.destination.location }}</a>
 <a href="{% url 'adventure' adventure.pk %}">{{ adventure.title }}</a>
 </nav>
 <header class="item-page-heading">
@@ -11,7 +11,7 @@
 <div class="item-heading-meta">
 <span class="aa-type">{{ transportation.get_travel_type_display }}</span>
 </div>
-<h1>{{ transportation.location }} → {{ transportation.final_location }}</h1>
+<h1>{{ transportation.location }} {% include 'project/arrow_icon.html' with direction='right' %} {{ transportation.final_location }}</h1>
 <p class="aa-muted">{{ transportation.provider }}{% if transportation.service_number %} · {{ transportation.service_number }}{% endif %}</p>
 </div>
 <div class="aa-actions">{% if can_edit %}<a class="aa-button" href="{% url 'update_transportation' transportation.pk %}">Edit</a>{% endif %}{% if can_delete %}{% include 'project/delete_link.html' with route='delete_transportation' pk=transportation.pk label='transportation' %}{% endif %}</div>
@@ -22,7 +22,7 @@
 <span class="item-eyebrow">Departure</span>
 <h2>{{ transportation.location }}</h2>
 <p>{{ transportation.start_datetime|date:"M j, Y" }} · {{ transportation.start_datetime|time:"g:i a" }}</p>{% include 'project/detail_address.html' with address=transportation.departure_address %}</div>
-<span class="transport-route-line" aria-hidden="true">{% include 'project/icon.html' with mode=transportation.travel_type %} →</span>
+<span class="transport-route-line" aria-hidden="true">{% include 'project/icon.html' with mode=transportation.travel_type %} {% include 'project/arrow_icon.html' with direction='right' %}</span>
 <div>
 <span class="item-eyebrow">Arrival</span>
 <h2>{{ transportation.final_location }}</h2>
@@ -46,7 +46,7 @@
 <div class="booking-price-line">
 <strong>${{ transportation.price|money }}</strong>
 <span class="booking-status booking-{{ transportation.booking_status }}">{{ transportation.get_booking_status_display }}</span>
-</div>{% if transportation.website %}<a class="aa-button aa-small" href="{{ transportation.website }}" target="_blank" rel="noopener noreferrer">View booking ↗</a>{% else %}<span class="aa-button aa-small is-disabled" aria-disabled="true">View booking</span>{% endif %}</section>
+</div>{% if transportation.website %}<a class="aa-button aa-small" href="{{ transportation.website }}" target="_blank" rel="noopener noreferrer">View booking {% include 'project/arrow_icon.html' with direction='external' %}</a>{% else %}<span class="aa-button aa-small is-disabled" aria-disabled="true">View booking</span>{% endif %}</section>
 </div>{% include 'project/booking_deadlines.html' with item=transportation %}<div class="detail-notes-grid">{% include 'project/detail_notes.html' with title='Boarding instructions' value=transportation.boarding_instructions %}{% include 'project/detail_notes.html' with title='Lounge notes' value=transportation.lounge_notes %}</div><section class="item-notes{% if not transportation.notes %} detail-missing{% endif %}">
 <h2>Notes</h2>
 <div>{{ transportation.notes|default:"No notes added."|linebreaksbr }}</div>

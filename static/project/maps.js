@@ -352,57 +352,78 @@
     const valid = points => points.filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng));
     document.querySelectorAll('[data-itinerary-map]').forEach(root => {
         const data = readData('itinerary-map-data');
-        let map, layer, creating;
+        let map, layer, creating, isMap = false;
         const day = root.querySelector('[data-map-day]');
-        const update = () => {
-            root.querySelectorAll('.aa-date-rail a').forEach(a => a.classList.toggle('is-active', day.value ? a.getAttribute('href') === '#day-' + day.value : a.hasAttribute('data-date-all')));
+        const dates = Array.from(day.options, option => option.value);
+        const firstDay = dates[0] || '';
+        const storageKey = 'itinerary-day:' + location.pathname;
+        let listDay = '';
+        try { listDay = sessionStorage.getItem(storageKey) || ''; } catch {}
+        if (!dates.includes(listDay)) listDay = '';
+        const remember = () => { try { sessionStorage.setItem(storageKey, listDay); } catch {} };
+        const updateList = () => {
+            root.querySelectorAll('.aa-date-rail a').forEach(link => {
+                const selected = listDay ? link.getAttribute('href') === '#day-' + listDay : link.hasAttribute('data-date-all');
+                link.classList.toggle('is-active', selected);
+                if (selected) link.setAttribute('aria-current', 'date');
+                else link.removeAttribute('aria-current');
+            });
             root.querySelectorAll('.aa-day').forEach(section => {
-                section.hidden = Boolean(day.value) && section.id !== `day-${day.value}`;
+                section.hidden = Boolean(listDay) && section.id !== 'day-' + listDay;
             });
-            if (!map) return;
-            const points = (data.points || []).filter(p => !day.value || p.start <= day.value && p.end >= day.value);
+        };
+        const updateMap = () => {
+            if (!map || !isMap) return;
+            const points = (data.points || []).filter(point => day.value && point.start <= day.value && point.end >= day.value);
             let activityNumber = 0;
-            points.forEach(p => {
-                p.display_number = p.kind === 'activity' ? ++activityNumber : null;
-            });
-            plot(map, valid(points), layer, root.querySelector('[data-map-status]'), {
-                numbered: true
-            });
+            points.forEach(point => { point.display_number = point.kind === 'activity' ? ++activityNumber : null; });
+            const mapped = valid(points);
+            plot(map, mapped, layer, root.querySelector('[data-map-status]'), {numbered: true});
             sideList(root, points, map);
-            const unavailable = points.length - valid(points).length;
-            if (unavailable) root.querySelector('[data-map-status]').textContent += ` ${unavailable} item(s) without a matched address are listed alongside the map.`;
+            const missing = points.length - mapped.length;
+            root.querySelector('[data-map-status]').textContent = `${mapped.length} location${mapped.length === 1 ? '' : 's'} mapped. ${missing} unmapped location${missing === 1 ? '' : 's'}.`;
         };
         root.querySelectorAll('[data-map-mode]').forEach(button => button.addEventListener('click', async () => {
-            const showMap = button.dataset.mapMode === 'map';
-            root.querySelector('[data-map-panel]').hidden = !showMap;
-            root.querySelector('[data-list-panel]').hidden = showMap;
-            root.classList.toggle('is-map-mode', showMap);
-            root.querySelectorAll('[data-map-mode]').forEach(b => {
-                b.classList.toggle('is-active', b === button);
-                b.setAttribute('aria-pressed', String(b === button));
+            isMap = button.dataset.mapMode === 'map';
+            root.querySelector('[data-map-panel]').hidden = !isMap;
+            root.querySelector('[data-list-panel]').hidden = isMap;
+            root.classList.toggle('is-map-mode', isMap);
+            root.querySelectorAll('[data-map-mode]').forEach(control => {
+                control.classList.toggle('is-active', control === button);
+                control.setAttribute('aria-pressed', String(control === button));
             });
-            if (showMap && !map) {
-                creating ||= create(root.querySelector('[data-map-canvas]'));
-                map = await creating;
-                if (map && !map.google) layer = L.layerGroup().addTo(map);
-            }
-            if (showMap) await resolvePoints(root, data);
-            update();
+            if (isMap) {
+                day.value = listDay || firstDay;
+                if (!map) {
+                    creating ||= create(root.querySelector('[data-map-canvas]'));
+                    map = await creating;
+                    if (map && !map.google && !layer) layer = L.layerGroup().addTo(map);
+                }
+                await resolvePoints(root, data);
+                updateMap();
+            } else updateList();
         }));
-        day.addEventListener('change', update);
-        if (new URLSearchParams(location.search).get('layout') === 'map') root.querySelector('[data-map-mode=map]')?.click();
+        day.addEventListener('change', () => {
+            listDay = day.value;
+            remember();
+            updateList();
+            updateMap();
+        });
         root.querySelector('[data-date-all]')?.addEventListener('click', event => {
             event.preventDefault();
-            day.value = '';
-            update();
-            root.querySelectorAll('.aa-date-rail a').forEach(a => a.classList.toggle('is-active', a === event.currentTarget));
+            listDay = '';
+            remember();
+            updateList();
         });
         root.querySelectorAll('.aa-date-rail a[href^="#day-"]').forEach(link => link.addEventListener('click', event => {
             event.preventDefault();
-            day.value = link.getAttribute('href').slice(5);
-            update();
-            root.querySelectorAll('.aa-date-rail a').forEach(a => a.classList.toggle('is-active', a === link));
+            listDay = link.getAttribute('href').slice(5);
+            day.value = listDay;
+            remember();
+            updateList();
         }));
+        updateList();
+        if (new URLSearchParams(location.search).get('layout') === 'map') root.querySelector('[data-map-mode=map]')?.click();
     });
     document.querySelectorAll('[data-profile-map]').forEach(root => {
         const data = readData('profile-map-data');
@@ -415,12 +436,14 @@
             select.append(option);
         });
         const update = () => {
-            const points = valid(data.points || []).filter(p => !select.value || p.country === select.value);
+            const selected = (data.points || []).filter(p => !select.value || p.country === select.value);
+            const points = valid(selected);
             if (map) {
                 plot(map, points, layer, root.querySelector('[data-map-status]'), {
                     world: !select.value
                 });
-                if (data.failed) root.querySelector('[data-map-status]').textContent += ` ${data.failed} city location(s) could not be found.`;
+                const missing = selected.length - points.length;
+                root.querySelector('[data-map-status]').textContent = `${points.length} location${points.length === 1 ? '' : 's'} mapped. ${missing} unmapped location${missing === 1 ? '' : 's'}.`;
             }
             const list = root.querySelector('[data-place-list]');
             list.replaceChildren();

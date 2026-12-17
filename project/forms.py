@@ -632,4 +632,4 @@ class TravelPreferencesForm(forms.ModelForm):
 
 class ArchiveLoginForm(AuthenticationForm):
     '''allow users to choose a persistent login'''
-    remember_me = forms.BooleanField(required=False, label='Keep me signed in for 30 days')
+    remember_me = forms.BooleanField(required=False, label='Keep me signed in')

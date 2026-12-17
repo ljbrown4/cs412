@@ -1,7 +1,7 @@
 {% extends 'project/base.html' %}
 {% block content %}
 <main class="af-page af-small-page">
-    <a class="af-back" href="{% url 'profile' %}">← Back to profile</a>
+    <a class="af-back" href="{% url 'profile' %}">{% include 'project/arrow_icon.html' with direction='left' %} Back to profile</a>
     <h1>Recovery email</h1>
     <p class="af-context">You’ll still log in with your username. This email helps if you forget your username or password.</p>
 

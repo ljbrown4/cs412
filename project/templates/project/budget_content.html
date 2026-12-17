@@ -90,14 +90,7 @@
 </form>
 </td>{% endif %}</tr>{% endfor %}</tbody>
 </table>
-</div>{{ target_form.errors }}
-<br>
-{% if can_edit %}
-<div class="budget-bulk-actions">
-    <button class="aa-button aa-primary" type="button" data-save-limits>Save all limits</button>
-</div>
-{% endif %}
-</details>
+</div>{{ target_form.errors }}{% if can_edit %}<div class="budget-bulk-actions"><button class="aa-button aa-primary" type="button" data-save-limits>Save all limits</button></div>{% endif %}</details>
 <p class="budget-unallocated">${{ budget.unallocated|money }} available to allocate</p>
 <div class="aa-heading">
 <h3>All costs</h3>{% if can_edit %}<div class="budget-bulk-actions"><button class="aa-button" type="button" data-budget-add-row>+ Add expense row</button><button class="aa-button aa-primary" type="button" data-budget-save-all>Save all changes</button></div>{% endif %}</div>

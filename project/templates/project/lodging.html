@@ -3,7 +3,7 @@
 {% block content %}
 <main class="aa-page item-detail-page">
 <nav class="item-breadcrumb" aria-label="Trip">
-<a href="{% url 'destination' lodging.destination.pk %}">← {{ lodging.destination.location }}</a>
+<a href="{% url 'destination' lodging.destination.pk %}">{% include 'project/arrow_icon.html' with direction='left' %} {{ lodging.destination.location }}</a>
 <a href="{% url 'adventure' adventure.pk %}">{{ adventure.title }}</a>
 </nav>
 <header class="item-page-heading">

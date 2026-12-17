@@ -1,0 +1,6 @@
+{% load map_settings %}
+<article class="overview-event">
+<span class="overview-event-icon">{% if event.item_type == 'Transportation' %}{% include 'project/icon.html' with mode=i.travel_type %}{% elif event.item_type == 'Activity' %}{% include 'project/icon.html' with mode='activity' %}{% else %}{% include 'project/icon.html' with mode='lodging' %}{% endif %}</span>
+<div class="overview-event-copy"><a class="overview-event-link" href="{{ item_url }}">{{ i.location }}{% if event.item_type == 'Transportation' %} {% include 'project/arrow_icon.html' with direction='right' %} {{ i.final_location }}{% endif %}</a><p>{% if i.start_datetime.date < day.date %}Continues from {{ i.start_datetime|date:'M j' }}{% else %}{{ i.start_datetime|time:'g:i a' }}{% endif %} · {{ event.item_type }}</p>{% include 'project/route_link.html' %}</div>
+<div class="event-cost"><strong>${{ i.price|money }}</strong><span class="booking-status booking-{{ i.booking_status }}">{{ i.get_booking_status_display }}</span></div><span class="overview-event-open">{% include 'project/arrow_icon.html' with direction='right' %}</span>
+</article>

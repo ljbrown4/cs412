@@ -1,6 +1,6 @@
 {% extends 'project/base.html' %}
 {% block content %}<main class="aa-page packing-list-page">
-<a class="item-breadcrumb" href="{% url 'adventure' adventure.pk %}?tab=packing">← {{ adventure.title }}</a>
+<a class="item-breadcrumb" href="{% url 'adventure' adventure.pk %}?tab=packing">{% include 'project/arrow_icon.html' with direction='left' %} {{ adventure.title }}</a>
 <h1>Your packing list</h1>
 <form class="edit-log-filters" method="get">
 <div class="af-field">

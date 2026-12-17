@@ -5,11 +5,11 @@
 
     <div class="journal-location">
         <a href="{% url 'destination' journal.destination.pk %}">
-            ← {{ journal.destination.location }}
+            {% include 'project/arrow_icon.html' with direction='left' %} {{ journal.destination.location }}
         </a>
 
         <a href="{% url 'adventure' adventure.pk %}">
-            {{ adventure.title }} →
+            {{ adventure.title }} {% include 'project/arrow_icon.html' with direction='right' %}
         </a>
     </div>
 
@@ -69,18 +69,18 @@
 
         <div class="journal-carousel" hidden>
 <div class="journal-carousel-controls">
-<button type="button" class="aa-button" data-gallery-back>← Gallery</button>
+<button type="button" class="aa-button" data-gallery-back>{% include 'project/arrow_icon.html' with direction='left' %} Gallery</button>
 <span data-gallery-count>
 </span>
-<a class="aa-button" data-gallery-open>Open media page ↗</a>
+<a class="aa-button" data-gallery-open>Open media page {% include 'project/arrow_icon.html' with direction='external' %}</a>
 </div>
 <div data-gallery-stage>
 </div>
 <div class="journal-carousel-nav">
-<button type="button" class="aa-button" data-gallery-prev aria-label="Previous media">←</button>
+<button type="button" class="aa-button" data-gallery-prev aria-label="Previous media">{% include 'project/arrow_icon.html' with direction='left' %}</button>
 <p data-gallery-caption>
 </p>
-<button type="button" class="aa-button" data-gallery-next aria-label="Next media">→</button>
+<button type="button" class="aa-button" data-gallery-next aria-label="Next media">{% include 'project/arrow_icon.html' with direction='right' %}</button>
 </div>
 </div>
         <div class="journal-gallery">
@@ -102,7 +102,7 @@
 
                             <span class="journal-video-label">▶ View video</span>
                         {% else %}
-                            <span class="journal-file-label">View media →</span>
+                            <span class="journal-file-label">View media {% include 'project/arrow_icon.html' with direction='right' %}</span>
                         {% endif %}
                     </a>
 
@@ -121,7 +121,7 @@
         <section class="journal-more">
             <div class="journal-media-heading">
                 <h2>More adventures</h2>
-                <a href="{% url 'home' %}">View all →</a>
+                <a href="{% url 'home' %}">View all {% include 'project/arrow_icon.html' with direction='right' %}</a>
             </div>
 
             <div class="journal-more-grid">

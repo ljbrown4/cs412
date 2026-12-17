@@ -103,7 +103,7 @@
                         <p>{{ a.start_date }} — {{ a.end_date }}</p>
                     </div>
 
-                    <span class="profile-history-access">View adventure →</span>
+                    <span class="profile-history-access">View adventure {% include 'project/arrow_icon.html' with direction='right' %}</span>
                 </a>
             {% else %}
                 <div class="profile-history-row">

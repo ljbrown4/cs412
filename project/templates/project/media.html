@@ -4,7 +4,7 @@
 <main class="media-page">
 
     <a class="media-back" href="{% url 'journal' media.entry.pk %}">
-        ← Back to {{ media.entry.title }}
+        {% include 'project/arrow_icon.html' with direction='left' %} Back to {{ media.entry.title }}
     </a>
 
     <header class="media-heading">

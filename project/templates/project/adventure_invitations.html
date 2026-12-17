@@ -2,7 +2,7 @@
 
 {% block content %}
 <main class="af-page">
-    <a class="af-back" href="{% url 'friends' %}">← Back to friends</a>
+    <a class="af-back" href="{% url 'friends' %}">{% include 'project/arrow_icon.html' with direction='left' %} Back to friends</a>
     <h1>Adventure invitations</h1>
 
     {% for invitation in invitations %}

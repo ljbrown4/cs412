@@ -6,7 +6,7 @@
 <button type="button" data-map-mode="map" aria-pressed="false">Map</button>
 </div>
 <label class="map-day-control">Day <select data-map-day>
-<option value="">All days</option>{% for day in days %}<option value="{{ day.date|date:'Y-m-d' }}">{{ day.date|date:'M j' }}</option>{% endfor %}</select>
+{% for day in days %}<option value="{{ day.date|date:'Y-m-d' }}">{{ day.date|date:'M j' }}</option>{% endfor %}</select>
 </label>
 </div>
 {{ itinerary_map|json_script:'itinerary-map-data' }}
@@ -22,7 +22,7 @@
 </div>
 <p data-map-status role="status">
 </p>
-<p class="aa-muted">Activities are numbered chronologically across All days; selecting a day restarts at 1. Stays and transportation use icons. Transportation marks departure only. Items without a matched address remain in the list.</p>
+
 </section>
 <aside class="map-itinerary-side">
 <section class="map-trip-summary">

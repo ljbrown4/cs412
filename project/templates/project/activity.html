@@ -3,7 +3,7 @@
 {% block content %}
 <main class="aa-page item-detail-page">
 <nav class="item-breadcrumb" aria-label="Trip">
-<a href="{% url 'destination' activity.destination.pk %}">← {{ activity.destination.location }}</a>
+<a href="{% url 'destination' activity.destination.pk %}">{% include 'project/arrow_icon.html' with direction='left' %} {{ activity.destination.location }}</a>
 <a href="{% url 'adventure' adventure.pk %}">{{ adventure.title }}</a>
 </nav>
 <header class="item-page-heading">
@@ -46,7 +46,7 @@
 </dl>
 </section>
 </div><div class="item-booking-link">{% if activity.website %}
-<a class="aa-button" href="{{ activity.website }}" target="_blank" rel="noopener noreferrer">Open website / booking ↗</a>{% else %}<span class="aa-button is-disabled" aria-disabled="true">Open website / booking</span>{% endif %}
+<a class="aa-button" href="{{ activity.website }}" target="_blank" rel="noopener noreferrer">Open website / booking {% include 'project/arrow_icon.html' with direction='external' %}</a>{% else %}<span class="aa-button is-disabled" aria-disabled="true">Open website / booking</span>{% endif %}
 </div>{% include 'project/booking_deadlines.html' with item=activity %}<section class="item-notes{% if not activity.notes %} detail-missing{% endif %}">
 <h2>Notes</h2>
 <div>{{ activity.notes|default:"No notes added."|linebreaksbr }}</div>

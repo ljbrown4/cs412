@@ -1,7 +1,7 @@
 {% extends 'project/base.html' %}
 {% block content %}
 <main class="af-page edit-log-page">
-    <a class="af-back" href="{% url 'adventure' adventure.pk %}">← Back to adventure</a>
+    <a class="af-back" href="{% url 'adventure' adventure.pk %}">{% include 'project/arrow_icon.html' with direction='left' %} Back to adventure</a>
     <header class="edit-log-heading">
 <div>
 <p class="aa-type">{{ adventure.title }}</p>
@@ -40,9 +40,9 @@
 <h2>{{ change.object_name }}</h2>
 <p class="edit-log-meta">{{ change.action_label }} by <strong>{{ change.editor_name }}</strong> · <time data-local-time datetime="{{ change.timestamp|date:'c' }}">{{ change.timestamp|date:"M j, Y, g:i a T" }}</time>
 </p>
-</div>{% if change.item_url %}<a class="aa-button aa-small" href="{{ change.item_url }}">Open item →</a>{% else %}<span class="aa-muted">Item no longer available</span>{% endif %}</header>
+</div>{% if change.item_url %}<a class="aa-button aa-small" href="{{ change.item_url }}">Open item {% include 'project/arrow_icon.html' with direction='right' %}</a>{% else %}<span class="aa-muted">Item no longer available</span>{% endif %}</header>
             <details class="edit-log-changes">
-<summary>{{ change.field_count }} field{{ change.field_count|pluralize }} changed <span aria-hidden="true">→</span>
+<summary>{{ change.field_count }} field{{ change.field_count|pluralize }} changed <span aria-hidden="true">{% include 'project/arrow_icon.html' with direction='right' %}</span>
 </summary>
 <div class="edit-log-table-wrap">
 <table class="edit-log-table">
@@ -73,6 +73,6 @@
 <p>Try another filter. Only changes made after logging was added are available.</p>
 </div>{% endfor %}
     </div>
-    {% if page_obj.has_other_pages %}<nav class="edit-log-pagination" aria-label="Edit log pages">{% if page_obj.has_previous %}<a class="aa-button" href="?{{ filter_query }}&amp;page={{ page_obj.previous_page_number }}">← Previous</a>{% endif %}<span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>{% if page_obj.has_next %}<a class="aa-button" href="?{{ filter_query }}&amp;page={{ page_obj.next_page_number }}">Next →</a>{% endif %}</nav>{% endif %}
+    {% if page_obj.has_other_pages %}<nav class="edit-log-pagination" aria-label="Edit log pages">{% if page_obj.has_previous %}<a class="aa-button" href="?{{ filter_query }}&amp;page={{ page_obj.previous_page_number }}">{% include 'project/arrow_icon.html' with direction='left' %} Previous</a>{% endif %}<span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>{% if page_obj.has_next %}<a class="aa-button" href="?{{ filter_query }}&amp;page={{ page_obj.next_page_number }}">Next {% include 'project/arrow_icon.html' with direction='right' %}</a>{% endif %}</nav>{% endif %}
 </main>
 {% endblock %}

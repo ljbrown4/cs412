@@ -102,7 +102,7 @@
 
                             {% include 'project/destination_rows.html' with destinations=destinations|slice:':3' %}
 
-<a class="aa-text-action" href="?tab=destinations">View all →</a>
+<a class="aa-text-action" href="?tab=destinations">View all {% include 'project/arrow_icon.html' with direction='right' %}</a>
                         </aside>
                     </div>
 
@@ -250,14 +250,14 @@
 <summary>
 <span>Planning notes &amp; tasks</span>
 <span class="aa-muted">{{ planning_completed }} / {{ planning_count }} done</span>
-<span class="disclosure-arrow" aria-hidden="true">→</span>
+<span class="disclosure-arrow" aria-hidden="true">{% include 'project/arrow_icon.html' with direction='right' %}</span>
 </summary>
 <section class="plan-preview" aria-label="Planning preview">
 
                         <div class="plan-preview-notes">
                             <h3>Planning notes</h3>
                             <p>{{ planning_notes|default:"No planning notes yet."|truncatechars:180 }}</p>
-                            <a href="?tab=planning">Read notes →</a>
+                            <a href="?tab=planning">Read notes {% include 'project/arrow_icon.html' with direction='right' %}</a>
                         </div>
 
                         <div class="plan-preview-tasks">
@@ -303,7 +303,7 @@
                                 {% endfor %}
                             </ul>
 
-                            <a href="?tab=planning">View all tasks →</a>
+                            <a href="?tab=planning">View all tasks {% include 'project/arrow_icon.html' with direction='right' %}</a>
                         </div>
                     </section>
 </details>
@@ -363,43 +363,7 @@
                                                     {% url 'lodging' i.pk as item_url %}
                                                 {% endif %}
 
-                                                {% include 'project/route_link.html' %}
-                                                <a class="aa-agenda-item" href="{{ item_url }}">
-                                                    <span class="aa-agenda-icon">
-                                                        {% if event.item_type == 'Transportation' %}
-                                                            {% include 'project/icon.html' with mode=i.travel_type %}
-                                                        {% elif event.item_type == 'Activity' %}
-                                                            {% include 'project/icon.html' with mode='activity' %}
-                                                        {% else %}
-                                                            {% include 'project/icon.html' with mode='lodging' %}
-                                                        {% endif %}
-                                                    </span>
-
-                                                    <span class="aa-agenda-copy">
-                                                        <strong>
-                                                            {{ i.location }}
-                                                            {% if event.item_type == 'Transportation' %}
-                                                                → {{ i.final_location }}
-                                                            {% endif %}
-                                                        </strong>
-
-                                                        <span>
-                                                            {% if i.start_datetime.date < day.date %}
-                                                                Continues from {{ i.start_datetime|date:'M j' }}
-                                                            {% else %}
-                                                                {{ i.start_datetime|time:'g:i a' }}
-                                                            {% endif %}
-                                                            · {{ event.item_type }}
-                                                        </span>
-
-                                                    </span>
-
-                                                    <span class="event-cost">
-<strong>${{ i.price|money }}</strong>
-<span class="booking-status booking-{{ i.booking_status }}">{{ i.get_booking_status_display }}</span>
-</span>
-<span class="aa-row-arrow" aria-hidden="true">→</span>
-                                                </a>
+                                                {% include 'project/overview_event.html' %}
                                             {% endwith %}
                                         {% empty %}
                                             <p class="aa-agenda-empty">No plans for this day.</p>
@@ -415,7 +379,7 @@
                             <section>
                                 <div class="aa-heading">
                                     <h3>Destinations</h3>
-                                    <div class="aa-actions">{% if can_edit %}<a class="aa-button aa-small" href="{% url 'create_destination' adventure.pk %}">+ Add destination</a>{% endif %}<a class="aa-text-action" href="?tab=destinations">View all →</a>
+                                    <div class="aa-actions">{% if can_edit %}<a class="aa-button aa-small" href="{% url 'create_destination' adventure.pk %}">+ Add destination</a>{% endif %}<a class="aa-text-action" href="?tab=destinations">View all {% include 'project/arrow_icon.html' with direction='right' %}</a>
 </div>
                                 </div>
 
@@ -432,7 +396,7 @@
                                             </span>
                                         </span>
 
-                                        <span class="aa-row-arrow" aria-hidden="true">→</span>
+                                        <span class="aa-row-arrow" aria-hidden="true">{% include 'project/arrow_icon.html' with direction='right' %}</span>
                                     </a>
                                 {% empty %}
                                     <p class="aa-empty">No destinations added yet.</p>
@@ -486,7 +450,7 @@
 
                 {% elif active_tab == 'packing' %}
                     <p>
-<a class="aa-text-action" href="{% url 'packing_list' adventure.pk %}">Search or filter items →</a>
+<a class="aa-text-action" href="{% url 'packing_list' adventure.pk %}">Search or filter items {% include 'project/arrow_icon.html' with direction='right' %}</a>
 </p>
                     {% include 'project/packing_panel.html' %}
                 {% endif %}
@@ -510,15 +474,15 @@
 
                 <div class="itinerary-picker-links">
                     <a class="aa-button" href="{% url 'create_activity' d.pk %}">
-                        Activity →
+                        Activity {% include 'project/arrow_icon.html' with direction='right' %}
                     </a>
 
                     <a class="aa-button" href="{% url 'create_transportation' d.pk %}">
-                        Transportation →
+                        Transportation {% include 'project/arrow_icon.html' with direction='right' %}
                     </a>
 
                     <a class="aa-button" href="{% url 'create_lodging' d.pk %}">
-                        Accommodation →
+                        Accommodation {% include 'project/arrow_icon.html' with direction='right' %}
                     </a>
                 </div>
             </section>
