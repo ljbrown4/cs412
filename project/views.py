@@ -513,7 +513,7 @@ class AdventureDetailView(AdventureAccessMixin, DetailView):
 
         pk = self.kwargs['pk']
         adventure = Adventure.objects.get(pk=pk)
-        destinations = adventure.get_all_destinations() #views on adventure and destination page from trunchated methods for space reasons
+        destinations = adventure.get_all_destinations().order_by('departure_date', 'arrival_date', 'pk') #views on adventure and destination page from trunchated methods for space reasons
         itinerary = adventure.get_all_itinerary_items()
         packing = adventure.get_all_packing_list()
         profile = self.get_profile()
@@ -846,6 +846,19 @@ class DeleteAdventureView(ConfirmationMixin, AdventureAccessMixin, DeleteView):
         return reverse('home')
 
 #destination views
+
+def warn_destination_overlap(request, destination):
+    '''warn about overlapping destinations within the same adventure'''
+    overlaps = Destination.objects.filter(
+        adventure=destination.adventure,
+        arrival_date__lt=destination.departure_date,
+        departure_date__gt=destination.arrival_date,
+    ).exclude(pk=destination.pk).order_by('arrival_date', 'pk')
+
+    names = ', '.join(overlaps.values_list('location', flat=True))
+    if names:
+        messages.warning(request, f'Destination saved. Its dates overlap with {names}. Check that this is intentional.')
+
 #for specific adventure
 class AdventureDestinationListView(AdventureAccessMixin, ListView):
     permission_model = Adventure
@@ -1204,7 +1217,9 @@ class UpdateDestinationView(AdventureAccessMixin, EditLogMixin, UpdateView):
             return self.form_invalid(form)
 
         form.instance.adventure = adventure
-        return super().form_valid(form)
+        response = super().form_valid(form)
+        warn_destination_overlap(self.request, self.object)
+        return response
 
     def get_context_data(self, **kwargs):
         #call super
@@ -1262,7 +1277,9 @@ class CreateDestinationView(AdventureAccessMixin, CreateView):
             return self.form_invalid(form)
 
         form.instance.adventure = adventure
-        return super().form_valid(form)
+        response = super().form_valid(form)
+        warn_destination_overlap(self.request, self.object)
+        return response
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
